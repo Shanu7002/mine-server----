@@ -1,0 +1,10 @@
+{
+  "minecraft": "26.3",
+  "loader": "fabric",
+  "mods": [
+    { "nome": "Fabric API",       "id": "uim1dISX", "arquivo": "fabric-api-*.jar" },
+    { "nome": "JEI",              "id": "s5IfQyC6", "arquivo": "jei-*.jar" },
+    { "nome": "MezzConfig",       "id": "yWXOshhC", "arquivo": "mezz_config-*.jar" },
+    { "nome": "Xaero's Minimap",  "id": "nlWMQvIZ", "arquivo": "xaerominimap-*.jar" }
+  ]
+}

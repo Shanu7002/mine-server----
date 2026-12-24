@@ -1,1 +1,1 @@
-repositorio para salvar mod e facilitar nossa vida
+repositorio para salvar mod e facilitar(dificultar) nossa vida
