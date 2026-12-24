@@ -1,6 +1,7 @@
 {
   "minecraft": "26.3",
   "loader": "fabric",
+  "fabric_loader": "0.20.1",
   "mods": [
     { "nome": "Fabric API",            "id": "uim1dISX", "arquivo": "fabric-api-*.jar" },
     { "nome": "JEI",                   "id": "s5IfQyC6", "arquivo": "jei-*.jar" },

@@ -1,12 +1,14 @@
 # Mods do servidor (Minecraft 26.3, Fabric)
 
-1. No TLauncher, instale o **Fabric 26.3** com o Loader **0.20.1 ou mais novo**, abra até o menu e feche.
+1. Feche o Minecraft e o launcher.
 2. Abra o **PowerShell**, cole isto e dê Enter:
 
 ```
 irm https://raw.githubusercontent.com/Shanu7002/mine-server----/main/baixar.ps1 | iex
 ```
 
-Os mods vão direto para a pasta `.minecraft\mods`. Para atualizar, rode de novo.
+3. Abra o launcher, escolha a versão **fabric-loader-0.20.1-26.3** e jogue.
+
+O comando instala o Fabric e os mods na pasta `.minecraft`. Para atualizar, rode de novo.
 
 Quem baixou ou clonou o repositório só precisa abrir o `instalar.bat`.

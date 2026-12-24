@@ -3,7 +3,8 @@
 #      instalar.bat -Pasta "D:\Jogos\.minecraft"
 param(
     [string]$Pasta = "",
-    [string]$Api = "https://api.modrinth.com/v2"
+    [string]$Api = "https://api.modrinth.com/v2",
+    [string]$FabricMeta = "https://meta.fabricmc.net/v2"
 )
 
 $ErrorActionPreference = "Stop"
@@ -64,6 +65,15 @@ try {
         }
     }
 
+    # Perfil oficial do Fabric Loader. O launcher baixa o resto ao abrir essa versão.
+    $perfil = "fabric-loader-$($lista.fabric_loader)-$($lista.minecraft)"
+    Write-Host "Baixando Fabric Loader $($lista.fabric_loader)..."
+    $perfilBaixado = Join-Path $temp "$perfil.json"
+    Invoke-WebRequest -Uri "$FabricMeta/versions/loader/$($lista.minecraft)/$($lista.fabric_loader)/profile/json" -OutFile $perfilBaixado -UseBasicParsing -UserAgent "instalador-mods-servidor"
+    if ((Get-Content -LiteralPath $perfilBaixado -Raw -Encoding UTF8 | ConvertFrom-Json).id -ne $perfil) {
+        throw "Fabric Loader: o download veio errado. Rode de novo."
+    }
+
     # 2. Guarda versões antigas dos mesmos mods (não apaga nada) e copia as novas.
     New-Item -ItemType Directory -Path $destino -Force | Out-Null
     $antigos = Join-Path $Pasta ("mods-antigos\" + (Get-Date -Format "yyyy-MM-dd_HH-mm-ss"))
@@ -76,6 +86,11 @@ try {
         Copy-Item -LiteralPath $novo.Origem -Destination (Join-Path $destino $novo.Nome) -Force
     }
 
+    # 3. Instala o Fabric Loader como uma versão nova, sem mexer nas que já existem.
+    $pastaPerfil = Join-Path (Join-Path $Pasta "versions") $perfil
+    New-Item -ItemType Directory -Path $pastaPerfil -Force | Out-Null
+    Copy-Item -LiteralPath $perfilBaixado -Destination (Join-Path $pastaPerfil "$perfil.json") -Force
+
     Write-Host "`nPronto! Mods instalados:" -ForegroundColor Green
     $novos | ForEach-Object { Write-Host "  - $($_.Nome)" }
 
@@ -84,7 +99,9 @@ try {
         Write-Host "`nVocê já tinha outros mods, e não mexi neles. Se o jogo não abrir, desconfie destes:" -ForegroundColor Yellow
         $outros | ForEach-Object { Write-Host "  - $($_.Name)" }
     }
-    Write-Host "`nAgora abra o launcher na versão Fabric $($lista.minecraft), com o Loader 0.20.1 ou mais novo, e entre no servidor."
+    Write-Host "`nAgora feche e abra o launcher, escolha a versão:" -ForegroundColor Green
+    Write-Host "  $perfil"
+    Write-Host "e entre no servidor."
 }
 catch {
     Write-Host "`nNÃO DEU CERTO:" -ForegroundColor Red
