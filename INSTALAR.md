@@ -1,6 +1,6 @@
 # Mods do servidor (Minecraft 26.3, Fabric)
 
-1. No TLauncher, instale o **Fabric 26.3**, abra até o menu e feche.
+1. No TLauncher, instale o **Fabric 26.3** com o Loader **0.20.1 ou mais novo**, abra até o menu e feche.
 2. Abra o **PowerShell**, cole isto e dê Enter:
 
 ```

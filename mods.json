@@ -2,9 +2,16 @@
   "minecraft": "26.3",
   "loader": "fabric",
   "mods": [
-    { "nome": "Fabric API",       "id": "uim1dISX", "arquivo": "fabric-api-*.jar" },
-    { "nome": "JEI",              "id": "s5IfQyC6", "arquivo": "jei-*.jar" },
-    { "nome": "MezzConfig",       "id": "yWXOshhC", "arquivo": "mezz_config-*.jar" },
-    { "nome": "Xaero's Minimap",  "id": "nlWMQvIZ", "arquivo": "xaerominimap-*.jar" }
+    { "nome": "Fabric API",            "id": "uim1dISX", "arquivo": "fabric-api-*.jar" },
+    { "nome": "JEI",                   "id": "s5IfQyC6", "arquivo": "jei-*.jar" },
+    { "nome": "MezzConfig",            "id": "yWXOshhC", "arquivo": "mezz_config-*.jar" },
+    { "nome": "Iron Chests",           "id": "",         "arquivo": "IronChests-*.jar" },
+    { "nome": "IronCore",              "id": "kwexx49L", "arquivo": "IronCore-*.jar" },
+    { "nome": "Iron Furnaces",         "id": "",         "arquivo": "ironfurnacesfabric-*.jar" },
+    { "nome": "Tom's Simple Storage",  "id": "e7S7Hc7o", "arquivo": "toms_storage_fabric-*.jar" },
+    { "nome": "Immersive Armors",      "id": "tHoXDaqe", "arquivo": "immersive_armors-*.jar" },
+    { "nome": "Advanced Netherite",    "id": "B1BwWD6L", "arquivo": "advancednetherite-fabric-*.jar" },
+    { "nome": "Friends&Foes",          "id": "63VX8wD2", "arquivo": "friendsandfoes-fabric-*.jar" },
+    { "nome": "Xaero's Minimap",       "id": "nlWMQvIZ", "arquivo": "xaerominimap-*.jar" }
   ]
 }

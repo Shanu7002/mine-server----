@@ -84,7 +84,7 @@ try {
         Write-Host "`nVocê já tinha outros mods, e não mexi neles. Se o jogo não abrir, desconfie destes:" -ForegroundColor Yellow
         $outros | ForEach-Object { Write-Host "  - $($_.Name)" }
     }
-    Write-Host "`nAgora abra o launcher na versão Fabric $($lista.minecraft) e entre no servidor."
+    Write-Host "`nAgora abra o launcher na versão Fabric $($lista.minecraft), com o Loader 0.20.1 ou mais novo, e entre no servidor."
 }
 catch {
     Write-Host "`nNÃO DEU CERTO:" -ForegroundColor Red
