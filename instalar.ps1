@@ -86,6 +86,48 @@ try {
         Copy-Item -LiteralPath $novo.Origem -Destination (Join-Path $destino $novo.Nome) -Force
     }
 
+    # Guarda também os mods que saíram da lista.
+    foreach ($padrao in $lista.retirados) {
+        foreach ($velho in Get-ChildItem -LiteralPath $destino -File | Where-Object { $_.Name -like $padrao }) {
+            New-Item -ItemType Directory -Path $antigos -Force | Out-Null
+            Move-Item -LiteralPath $velho.FullName -Destination $antigos
+            Write-Host "Mod que saiu da lista, guardado em mods-antigos: $($velho.Name)"
+        }
+    }
+
+    # Liga os pacotes de recursos dos mods, sem mexer nas outras opções do jogo.
+    $opcoes = Join-Path $Pasta "options.txt"
+    if (Test-Path -LiteralPath $opcoes) {
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        $linhas = @([IO.File]::ReadAllLines($opcoes, $utf8))
+        $achou = $false
+        $mudou = $false
+        for ($i = 0; $i -lt $linhas.Count; $i++) {
+            if ($linhas[$i] -notmatch '^resourcePacks:\[.*\]\s*$') { continue }
+            $achou = $true
+            foreach ($pacote in $lista.pacotes_de_recursos) {
+                if ($linhas[$i].Contains("`"$pacote`"")) { continue }
+                $antes = $linhas[$i].TrimEnd()
+                $antes = $antes.Substring(0, $antes.Length - 1)
+                $virgula = if ($antes.EndsWith("[")) { "" } else { "," }
+                $linhas[$i] = "$antes$virgula`"$pacote`"]"
+                $mudou = $true
+            }
+        }
+        if (-not $achou) {
+            $todos = @("vanilla") + @($lista.pacotes_de_recursos)
+            $linhas += "resourcePacks:[" + (($todos | ForEach-Object { "`"$_`"" }) -join ",") + "]"
+            $mudou = $true
+        }
+        if ($mudou) {
+            [IO.File]::WriteAllLines($opcoes, [string[]]$linhas, $utf8)
+            Write-Host "Pacotes de recursos ligados (Continuity e Punchy)."
+        }
+    }
+    else {
+        Write-Host "Abra o jogo uma vez e rode de novo para ligar os pacotes do Continuity e do Punchy." -ForegroundColor Yellow
+    }
+
     # 3. Instala o Fabric Loader como uma versão nova, sem mexer nas que já existem.
     $pastaPerfil = Join-Path (Join-Path $Pasta "versions") $perfil
     New-Item -ItemType Directory -Path $pastaPerfil -Force | Out-Null
