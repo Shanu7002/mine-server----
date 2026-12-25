@@ -42,6 +42,7 @@
     {"nome": "Easy Anvils", "id": "Unluz4cP", "arquivo": "easyanvils-*.jar"},
     {"nome": "Easy Magic", "id": "74oaolkD", "arquivo": "easymagic-*.jar"},
     {"nome": "Easy Shulker Boxes", "id": "qauAnBpV", "arquivo": "easyshulkerboxes-*.jar"},
+    {"nome": "Block Runner", "id": "32WnkvOu", "arquivo": "blockrunner-*.jar"},
     {"nome": "Puzzles Lib", "id": "DD11hxwX", "arquivo": "puzzleslib-*.jar"},
     {"nome": "Forge Config API Port", "id": "JpKvrr9J", "arquivo": "ForgeConfigAPIPort-*.jar"},
     {"nome": "Variants & Ventures", "id": "jkUCWYyv", "arquivo": "variantsandventures-*.jar"},
