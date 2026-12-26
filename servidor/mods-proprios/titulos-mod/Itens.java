@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Prediction;
-import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -17,7 +17,7 @@ import net.minecraft.world.item.component.ItemLore;
 
 /**
  * As recompensas. Toda recompensa e um item: ferramenta, armadura ou runa, que da o efeito a quem estiver com ela
- * no inventario. Nenhuma tem dono: da para dar, emprestar, guardar e perder. Cada nivel e entregue uma vez so,
+ * no inventario ou no espaco de runas (Bolsa). Nenhuma tem dono: da para dar, emprestar, guardar e perder. Cada nivel e entregue uma vez so,
  * entao nao ha como tirar o mesmo item de novo. Runas iguais nao somam: vale a de maior nivel.
  */
 final class Itens {
@@ -47,13 +47,19 @@ final class Itens {
     /** Nivel da melhor runa de cada caminho que a pessoa carrega, na ordem dos caminhos. */
     static int[] runas(ServerPlayer j) {
         int[] tem = new int[Caminho.values().length];
-        Inventory inv = j.getInventory();
-        for (int n = 0; n < inv.getContainerSize(); n++) {
-            ItemStack i = inv.getItem(n);
-            if (marca(i) == null) continue;
-            for (Caminho c : Caminho.values()) if (!c.temItem()) tem[c.ordinal()] = Math.max(tem[c.ordinal()], nivel(i, c));
+        for (Container onde : List.of(j.getInventory(), Bolsa.de(j))) {
+            for (int n = 0; n < onde.getContainerSize(); n++) {
+                Caminho c = runa(onde.getItem(n));
+                if (c != null) tem[c.ordinal()] = Math.max(tem[c.ordinal()], nivel(onde.getItem(n), c));
+            }
         }
         return tem;
+    }
+
+    /** De que caminho e esta runa, ou null se nao for uma. */
+    static Caminho runa(ItemStack i) {
+        if (marca(i) != null) for (Caminho c : Caminho.values()) if (!c.temItem() && nivel(i, c) > 0) return c;
+        return null;
     }
 
     static int runa(ServerPlayer j, Caminho c) {
@@ -62,25 +68,27 @@ final class Itens {
 
     /** Gasta a melhor runa de Imortal que ja descansou. Devolve quantas horas ela descansa agora, ou 0 se nao tinha. */
     static int gastarImortal(ServerPlayer j, int[] horas) {
-        Inventory inv = j.getInventory();
         long agora = System.currentTimeMillis();
         ItemStack melhor = ItemStack.EMPTY;
         int nivel = 0;
-        for (int n = 0; n < inv.getContainerSize(); n++) {
-            ItemStack i = inv.getItem(n);
-            int este = nivel(i, Caminho.IMMORTAL);
-            if (este <= nivel || horas[Math.max(0, este - 1)] == 0 || agora - marca(i).getLongOr("salvou", 0) < horas[este - 1] * 3_600_000L) continue;
-            melhor = i;
-            nivel = este;
+        for (Container onde : List.of(j.getInventory(), Bolsa.de(j))) {
+            for (int n = 0; n < onde.getContainerSize(); n++) {
+                ItemStack i = onde.getItem(n);
+                int este = nivel(i, Caminho.IMMORTAL);
+                if (este <= nivel || horas[este - 1] == 0 || agora - marca(i).getLongOr("salvou", 0) < horas[este - 1] * 3_600_000L) continue;
+                melhor = i;
+                nivel = este;
+            }
         }
         if (nivel == 0) return 0;
         marcar(melhor, Caminho.IMMORTAL, nivel, agora);
+        Bolsa.de(j).setChanged();
         return horas[nivel - 1];
     }
 
     // ---- fazer e entregar
 
-    private static ItemStack fazer(ServerPlayer j, Caminho c, int nivel) {
+    static ItemStack fazer(ServerPlayer j, Caminho c, int nivel) {
         ItemStack i = c.temItem() ? c.item(nivel, j.registryAccess()) : runa(c, nivel);
         MutableComponent nome = c.temItem() ? c.nome(nivel) : Component.translatable(c.chave() + ".runa").append(" " + Caminho.romano(nivel));
         i.set(DataComponents.CUSTOM_NAME, Component.literal("✦ ").append(nome).append(" ✦").withStyle(e -> e.withColor(c.cor).withItalic(false)));

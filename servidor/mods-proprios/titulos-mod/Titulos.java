@@ -1,7 +1,10 @@
 package minhaserver.titulos;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.api.ModInitializer;
@@ -9,7 +12,9 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket;
@@ -17,6 +22,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
@@ -43,9 +49,11 @@ public final class Titulos implements ModInitializer {
             }).then(Commands.literal("merchant").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                     .then(Commands.literal("set").executes(c -> Mercador.marcar(c.getSource().getPlayerOrException())))
                     .then(Commands.literal("unset").executes(c -> Mercador.desmarcar(c.getSource()))))
+                    .then(entrega())
                     .then(Commands.literal("altar").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                     .then(Commands.literal("set").executes(c -> Altar.marcar(c.getSource().getPlayerOrException())))
                     .then(Commands.literal("unset").executes(c -> Altar.desmarcar(c.getSource())))));
+            comandos.register(Commands.literal("runes").executes(c -> Bolsa.abrir(c.getSource().getPlayerOrException())));
             comandos.register(Commands.literal("badge").executes(c -> {
                 TelaTag.abrir(c.getSource().getPlayerOrException());
                 return 1;
@@ -63,6 +71,23 @@ public final class Titulos implements ModInitializer {
         Dano.ligar();
         Invasor.ligar();
         Reliquia.ligar();
+    }
+
+    /** /tasks give: so op, para testar uma recompensa sem ter o nivel. Nao conta como retirada. */
+    private static LiteralArgumentBuilder<CommandSourceStack> entrega() {
+        var tudo = Commands.literal("give").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
+        for (Caminho t : Caminho.values()) {
+            tudo.then(Commands.literal(t.name().toLowerCase(Locale.ROOT)).then(Commands.argument("level", IntegerArgumentType.integer(1, Caminho.NIVEIS))
+                    .executes(c -> dar(c.getSource().getPlayerOrException(), t, IntegerArgumentType.getInteger(c, "level")))
+                    .then(Commands.argument("player", EntityArgument.player())
+                            .executes(c -> dar(EntityArgument.getPlayer(c, "player"), t, IntegerArgumentType.getInteger(c, "level"))))));
+        }
+        return tudo;
+    }
+
+    private static int dar(ServerPlayer j, Caminho t, int nivel) {
+        j.getInventory().placeItemBackInInventory(Itens.fazer(j, t, nivel), Prediction.SERVER_ONLY);
+        return 1;
     }
 
     private static void tique(MinecraftServer s) {
