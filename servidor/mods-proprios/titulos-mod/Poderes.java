@@ -219,6 +219,7 @@ final class Poderes {
     }
 
     static void sair(ServerPlayer j) {
+        Bolsa.sair(j);
         montar(j, 0);
         VIDAS.remove(j.getUUID());
     }

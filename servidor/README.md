@@ -10,7 +10,7 @@ Na primeira vez ele pergunta a pasta do servidor e guarda a resposta em `.env`. 
 
 ## Mods
 
-O servidor usa os de `mods.txt`. Os nossos ficam em `mods-proprios/`, com o `.jar` pronto e o código. O código dos mods do painel fica em [telemetria](../telemetria/README.md).
+O servidor usa os de `mods.txt`. Os nossos ficam em `mods-proprios/`, com o `.jar` pronto e o código. O `.jar` do botão de runas (`runas-mod`) fica em `usuarios/mods`, porque só o jogador usa. O código dos mods do painel fica em [telemetria](../telemetria/README.md).
 
 Para atualizar um mod:
 
@@ -51,11 +51,13 @@ Qualquer jogador usa, sem op. Precisa ficar 5 segundos parado e sem levar dano, 
 São 18 caminhos, cada um com 5 níveis: Andarilho, Nadador, Aviador, Minerador, Exterminador, Caçador de Chefes, Fazendeiro, Imortal, Pescador, Lenhador, Arqueiro, Construtor, Explorador, Cavaleiro, Comerciante, Encantador, Gourmet e Desafiante. Cada nível dá uma recompensa mais forte.
 
 - `/tasks`: mostra os níveis, o progresso e se a recompensa já foi retirada, em qualquer lugar.
+- `/runes`: abre o espaço de runas, com 9 lugares, um para cada tipo. Todas valem ao mesmo tempo, e quem morre não perde o que está ali. O botão no inventário é do mod `botao-de-runas`, que vai no instalador dos jogadores; sem ele, o comando funciona igual.
+- `/tasks give TAREFA NÍVEL [NICK]`: só op, para testar. Entrega a recompensa sem contar como retirada.
 - `/badge`: escolhe a tag ao lado do nick, a qualquer hora. O número acompanha o nível atual.
 - **Altar do lobby:** só nele se pega recompensa. Com op, fique onde ele deve ficar e use `/tasks altar set`. Para tirar, `/tasks altar unset`.
 - **Mercador do lobby:** vende itens raros para quem está com a Runa de Comércio, com limite por dia. Com op, `/tasks merchant set` e `/tasks merchant unset`.
 
-Toda recompensa é um item: ferramenta, armadura ou runa. A runa dá o efeito a quem estiver com ela no inventário. Dá para usar quantas quiser ao mesmo tempo, mas duas do mesmo tipo não somam: vale a de maior nível.
+Toda recompensa é um item: ferramenta, armadura ou runa. A runa dá o efeito a quem estiver com ela no inventário ou no espaço de runas. Dá para usar quantas quiser ao mesmo tempo, mas duas do mesmo tipo não somam: vale a de maior nível.
 
 Nenhum item tem dono: dá para dar, emprestar e guardar. Cada nível é entregue uma vez só por jogador, e os itens dos níveis anteriores continuam existindo. Não existe segunda via: item perdido ou destruído não volta.
 

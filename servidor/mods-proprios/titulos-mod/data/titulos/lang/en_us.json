@@ -188,7 +188,7 @@
   "titulos.enchanter.runa": "Experience Rune",
   "titulos.gourmet.runa": "Feast Rune",
   "titulos.challenger.runa": "Strength Rune",
-  "titulos.runa_dica": "Works while in your inventory",
+  "titulos.runa_dica": "Works in your inventory or in the rune space (/runes)",
   "titulos.tudo_pego": "Everything claimed",
   "titulos.recompensas": "Rewards: %s, level %s",
   "titulos.reliquia_de": "Only from %s, level %s",
@@ -207,5 +207,6 @@
   "titulos.reliquia.warlord": "War Axe",
   "titulos.reliquia.warlord.efeito.1": "Right-click: Strength for %s s to everyone within %s blocks",
   "titulos.reliquia.warlord.efeito.2": "Right-click: Strength and Resistance for %s s to everyone within %s blocks",
-  "titulos.reliquia.warlord.efeito.3": "Right-click: Strength II and Resistance for %s s to everyone within %s blocks"
+  "titulos.reliquia.warlord.efeito.3": "Right-click: Strength II and Resistance for %s s to everyone within %s blocks",
+  "titulos.runas": "Runes"
 }

@@ -188,7 +188,7 @@
   "titulos.enchanter.runa": "Runa de Experiência",
   "titulos.gourmet.runa": "Runa de Banquete",
   "titulos.challenger.runa": "Runa de Força",
-  "titulos.runa_dica": "Funciona enquanto estiver no seu inventário",
+  "titulos.runa_dica": "Funciona no inventário ou no espaço de runas (/runes)",
   "titulos.tudo_pego": "Tudo retirado",
   "titulos.recompensas": "Recompensas: %s, nível %s",
   "titulos.reliquia_de": "Só cai de: %s, nível %s",
@@ -207,5 +207,6 @@
   "titulos.reliquia.warlord": "Machado de Guerra",
   "titulos.reliquia.warlord.efeito.1": "Clique direito: Força por %s s para todos a até %s blocos",
   "titulos.reliquia.warlord.efeito.2": "Clique direito: Força e Resistência por %s s para todos a até %s blocos",
-  "titulos.reliquia.warlord.efeito.3": "Clique direito: Força II e Resistência por %s s para todos a até %s blocos"
+  "titulos.reliquia.warlord.efeito.3": "Clique direito: Força II e Resistência por %s s para todos a até %s blocos",
+  "titulos.runas": "Runas"
 }
