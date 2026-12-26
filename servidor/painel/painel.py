@@ -1,6 +1,6 @@
 """Painel do servidor de Minecraft. So Python padrao, sem nada para instalar.
 
-Le: o Fabric Exporter (TPS, chunks, entidades), o ping do jogo, os arquivos do servidor
+Le: o Fabric Exporter (TPS, chunks, entidades), o mod painel-do-servidor (ping), a resposta do jogo, os arquivos do servidor
 (estatisticas e log), e o proprio computador. So leitura: nao manda nenhum comando ao servidor.
 """
 import glob, json, os, re, socket, struct, threading, time, urllib.request, uuid, hashlib
@@ -266,7 +266,7 @@ REGISTRO = re.compile(r"^\[(?:\S+ )?(\d\d):(\d\d):(\d\d)(?:\.\d+)?\] \[[^\]]*\](
 ENTROU = re.compile(r"^(\w{2,16})(?: \(formerly known as \w+\))? joined the game$")
 SAIU = re.compile(r"^(\w{2,16}) left the game$")
 CAIU = re.compile(r"^(\w{2,16}) lost connection: (.*)$")
-ENDERECO = re.compile(r"^(\w{2,16})\[/([0-9a-fA-F.:]+):\d+\] logged in")
+ENDERECO = re.compile(r"^(\w{2,16})\[/[^\]]+\] logged in")
 AVANCO = re.compile(r"^(\w{2,16}) has (?:made the advancement|completed the challenge|reached the goal) \[(.+)\]$")
 MORTE = re.compile(r"^(\w{2,16}) ((?:was|drowned|died|fell|hit the ground|blew up|burned|went up|went off|walked|tried to swim|"
                    r"starved|suffocated|froze|withered|experienced kinetic|discovered|didn't want|left the confines).*)$")
@@ -319,11 +319,11 @@ def ler_log():
             mem["eventos"].append({"t": int(quando), "tipo": tipo, "nome": nome, "texto": texto})
         m = ENDERECO.match(t)
         if m:
-            mem["online"][m[1]] = {"desde": int(quando), "ip": m[2]}
+            mem["online"][m[1]] = {"desde": int(quando)}
             continue
         m = ENTROU.match(t)
         if m:
-            mem["online"].setdefault(m[1], {"desde": int(quando), "ip": None})
+            mem["online"].setdefault(m[1], {"desde": int(quando)})
             mem["visto"][m[1]] = int(quando)
             anota("entrou", m[1], "entrou")
             continue
@@ -353,47 +353,12 @@ def ler_log():
     mem["eventos"] = [e for e in mem["eventos"] if e["t"] > agora - DIA][-400:]
 
 
-pings = {}
-
-
-def eco(ip, n):
-    """Ping comum ate o PC do jogador, pelo Tailscale. Precisa so do que o Docker ja libera."""
-    if ":" in ip:
-        return None
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_ICMP) as s:
-        s.settimeout(1.5)
-        s.connect((ip, 0))
-        corpo = b"painel--"
-        soma = 0x0800 + n + sum(struct.unpack(">4H", corpo))
-        soma = (soma >> 16) + (soma & 0xFFFF)
-        soma += soma >> 16
-        ini = time.perf_counter()
-        s.send(struct.pack(">BBHHH", 8, 0, ~soma & 0xFFFF, 0, n) + corpo)
-        while True:
-            r = s.recv(256)
-            if len(r) >= 8 and r[0] == 0 and struct.unpack(">H", r[6:8])[0] == n:
-                return (time.perf_counter() - ini) * 1000
-
-
-def laco_ping():
-    n = 0
-    while True:
-        with trava:
-            alvos = {k: v.get("ip") for k, v in mem["online"].items()}
-        n = n % 60000 + 1
-        for nome, ip in alvos.items():
-            if not ip:
-                continue
-            try:
-                r = eco(ip, n)
-            except OSError:
-                r = None
-            pings.setdefault(nome, []).append(r)
-            del pings[nome][:-30]
-        for nome in list(pings):
-            if nome not in alvos:
-                pings.pop(nome, None)
-        time.sleep(4)
+def dentro():
+    """Quem esta no servidor e o ping que o jogo mede, gravados pelo mod painel-do-servidor."""
+    d = ler_json(os.path.join(MUNDO, "painel-jogadores.json"), {})
+    if isinstance(d, dict) and abs(time.time() - d.get("t", 0)) < 30 and isinstance(d.get("jogadores"), dict):
+        return d["jogadores"]
+    return None
 
 
 # ---------- coleta ----------
@@ -402,9 +367,13 @@ def ciclo(cont):
     j, pc = ler_jogo(), ler_pc()
     with trava:
         ler_log()
+        pings = dentro() if j["ligado"] else {}
         if not j["ligado"] or j.get("jogando") == 0:
             mem["online"].clear()
-        if cont % 6 == 0:
+        for nome in pings or {}:
+            mem["online"].setdefault(nome, {"desde": agora})
+            mem["visto"][nome] = agora
+        if cont % 2 == 0:
             ciclo.total = estatisticas()
             if ciclo.total and (not mem["fotos"] or agora - mem["fotos"][-1]["t"] >= 1800):
                 mem["fotos"].append({"t": agora, "s": ciclo.total})
@@ -420,12 +389,10 @@ def ciclo(cont):
         jogadores = []
         for nome in sorted(set(ciclo.total) | set(mem["online"]) | set(mem["visto"])):
             on = mem["online"].get(nome)
-            p = pings.get(nome, [])
-            bons = [x for x in p if x is not None]
             jogadores.append({
                 "nome": nome, "online": bool(on), "desde": on and on["desde"], "visto": mem["visto"].get(nome),
-                "ping": round(sum(bons[-5:]) / len(bons[-5:])) if on and bons else None,
-                "perda": round(100 * (1 - len(bons) / len(p))) if on and bons else None,
+                # O jogo mede a cada 15 segundos. Zero quer dizer que ainda nao mediu.
+                "ping": ((pings or {}).get(nome) or None) if on else None,
                 "total": ciclo.total.get(nome), "dia": dia.get(nome)})
         novo = {"agora": agora, "jogo": j, "pc": pc, "mundo": ciclo.mundo, "jogadores": jogadores,
                 "eventos": mem["eventos"][::-1][:60], "hist": mem["hist"],
@@ -486,7 +453,7 @@ class Pagina(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     mem.update(ler_json(os.path.join(DADOS, "painel.json"), {}))
-    for f in (laco, laco_ping, laco_mundo):
+    for f in (laco, laco_mundo):
         threading.Thread(target=f, daemon=True).start()
     print("Painel no ar na porta", PORTA)
     ThreadingHTTPServer(("", PORTA), Pagina).serve_forever()
