@@ -2,6 +2,8 @@
 
 Os comandos do dia a dia estão no [início](../readme.md#cuidar-do-servidor). O `instalar.sh` monta ou atualiza o Minecraft e o painel em qualquer Linux com Docker.
 
+O `instalar.sh` e o `backup-automatico.sh` só chamam, em ordem, os passos da pasta `scripts/`. Para mudar um passo, mexa só no arquivo dele.
+
 Na primeira vez ele pergunta a pasta do servidor e guarda a resposta em `.env`. O `.env` e o `dados-painel/` (dados do painel, link do Discord e registro dos backups) ficam só no notebook.
 
 **Se já existe um servidor de antes:** confira se o `docker-compose.yml` tem tudo que o container atual usa (`docker inspect NOME`). O instalador para o antigo, sem apagar, e sobe o novo com a mesma pasta e o mesmo mundo. Para voltar: `docker compose down` nesta pasta e `docker start NOME`.
