@@ -22,6 +22,7 @@ public final class Painel implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        Chat.ligar();
         Thread t = new Thread(this::laco, "Painel do servidor");
         t.setDaemon(true);
         t.start();

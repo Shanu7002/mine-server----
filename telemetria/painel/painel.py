@@ -5,7 +5,7 @@ Le: o Fabric Exporter (TPS, chunks, entidades), o mod painel-do-servidor (ping),
 comecam e param os testes, que ficam guardados na pasta de dados do painel. Os avisos
 no Discord ficam na pasta discord deste repositorio. Sem ela, o painel funciona igual, so nao avisa.
 """
-import glob, json, os, re, socket, struct, sys, threading, time, urllib.request, uuid, hashlib, zlib
+import base64, collections, glob, json, os, re, socket, struct, sys, threading, time, urllib.request, uuid, hashlib, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SERVIDOR = os.environ.get("SERVIDOR", "minecraft")
@@ -404,6 +404,108 @@ def pcs():
     return {n: v for n, v in d.items() if isinstance(v, dict) and abs(time.time() - (v.get("t") or 0)) < 30}
 
 
+skins, da_mojang = {}, {}
+TEXTURA = re.compile(r"https?://textures\.minecraft\.net/texture/([0-9a-f]+)")
+
+
+def ler_textura(valor):
+    try:
+        s = json.loads(base64.b64decode(valor))["textures"]["SKIN"]
+        m = TEXTURA.fullmatch(s["url"])
+        return m and {"id": m[1], "fina": s.get("metadata", {}).get("model") == "slim"}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def skin_mojang(quem):
+    vence, skin = da_mojang.get(quem, (0, None))
+    if time.time() < vence:
+        return skin
+    try:
+        with urllib.request.urlopen("https://sessionserver.mojang.com/session/minecraft/profile/" + quem, timeout=5) as r:
+            perfil = json.loads(r.read() or b"{}")
+        skin = next((ler_textura(p["value"]) for p in perfil.get("properties", []) if p["name"] == "textures"), None)
+        vence = time.time() + 3600
+    except (OSError, ValueError, KeyError):
+        vence = time.time() + 300
+    da_mojang[quem] = vence, skin
+    return skin
+
+
+def achar_skin(nome, original, cache):
+    quem = offline(nome)
+    if original:
+        quem = next((x["uuid"] for x in cache if x.get("name") == nome and x.get("uuid", "")[14:15] == "4"), None)
+        if not quem:
+            return None
+    guardadas = [f for f in (os.path.join(pasta_mundo(), "skinrestorer", quem + ".json"),
+                             os.path.join(MUNDO, "config", "skinrestorer", "saved_skins", quem + ".json")) if os.path.exists(f)]
+    if guardadas:
+        d = ler_json(max(guardadas, key=os.path.getmtime), {})
+        return ler_textura((d.get("value") or {}).get("value"))
+    return skin_mojang(quem) if original else None
+
+
+def laco_skins():
+    while True:
+        try:
+            original = re.search(r"^online-mode=true\s*$", ler(os.path.join(MUNDO, "server.properties"), ""), re.M)
+            cache = [x for x in ler_json(os.path.join(MUNDO, "usercache.json"), []) if isinstance(x, dict)]
+            for j in estado.get("jogadores", []):
+                skins[j["nome"]] = achar_skin(j["nome"], original, cache)
+        except Exception as e:
+            print("Erro nas skins:", repr(e))
+        time.sleep(5)
+
+
+chat = collections.deque(maxlen=1000)
+chat_lido = {"arquivo": None, "ate": 0, "n": 0}
+INICIO = int(time.time())
+
+
+def ler_chat():
+    arq = os.path.join(MUNDO, "painel-chat.jsonl")
+    try:
+        with open(arq, "rb") as f:
+            st = os.fstat(f.fileno())
+            if chat_lido["arquivo"] != st.st_ino or st.st_size < chat_lido["ate"]:
+                chat_lido.update(arquivo=st.st_ino, ate=0)
+            f.seek(chat_lido["ate"])
+            novo = f.read()
+    except OSError:
+        return
+    fim = novo.rfind(b"\n") + 1
+    chat_lido["ate"] += fim
+    guardar_chat(novo[:fim])
+
+
+def guardar_chat(dados):
+    for linha in dados.decode("utf-8", "replace").splitlines():
+        try:
+            e = json.loads(linha)
+            e = {"t": int(e["t"]), "tipo": str(e["tipo"]), "nome": e.get("nome"), "texto": str(e["texto"])}
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        chat_lido["n"] += 1
+        chat.append({"n": chat_lido["n"], **e})
+
+
+def laco_chat():
+    with trava:
+        guardar_chat((ler(os.path.join(MUNDO, "painel-chat-antigo.jsonl")) or "").encode())
+    while True:
+        try:
+            with trava:
+                ler_chat()
+        except Exception as e:
+            print("Erro no chat:", repr(e))
+        time.sleep(1)
+
+
+def chat_pagina(depois):
+    return {"inicio": INICIO, "existe": bool(chat_lido["arquivo"]), "linhas": [e for e in chat if e["n"] > depois]}
+
+
 # ---------- testes ----------
 # Um teste guarda so o trecho entre comecar e parar. O resto do painel nao depende dele.
 testes = {"atual": None, "feitos": []}
@@ -647,7 +749,7 @@ def ciclo(cont):
                 "nome": nome, "online": bool(on), "desde": on and on["desde"], "visto": mem["visto"].get(nome),
                 # O jogo mede a cada 15 segundos. Zero quer dizer que ainda nao mediu.
                 "ping": ((pings or {}).get(nome) or None) if on else None,
-                "maquina": maquinas.get(nome) if on else None,
+                "maquina": maquinas.get(nome) if on else None, "skin": skins.get(nome),
                 "total": ciclo.total.get(nome), "dia": dia.get(nome)})
         novo = {"agora": agora, "jogo": j, "pc": pc, "mundo": ciclo.mundo, "jogadores": jogadores,
                 "eventos": mem["eventos"][::-1][:60], "hist": mem["hist"],
@@ -693,6 +795,11 @@ class Pagina(BaseHTTPRequestHandler):
             tipo = "application/json"
         elif caminho == "/api/mapa":
             corpo = json.dumps(mapa_pagina()).encode()
+            tipo = "application/json"
+        elif caminho == "/api/chat":
+            depois = re.search(r"[?&]depois=(\d{1,12})(?:&|$)", self.path)
+            with trava:
+                corpo = json.dumps(chat_pagina(int(depois[1]) if depois else 0)).encode()
             tipo = "application/json"
         elif caminho.startswith("/api/teste/"):
             with trava:
@@ -744,7 +851,7 @@ if __name__ == "__main__":
     testes.update(ler_json(os.path.join(DADOS, "testes.json"), {}))
     if avisos:
         avisos.ligar(mem, trava, evento, DADOS)
-    for f in (laco, laco_mundo, laco_mapa):
+    for f in (laco, laco_mundo, laco_mapa, laco_skins, laco_chat):
         threading.Thread(target=f, daemon=True).start()
     print("Painel no ar na porta", PORTA)
     ThreadingHTTPServer(("", PORTA), Pagina).serve_forever()
