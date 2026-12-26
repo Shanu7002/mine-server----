@@ -373,7 +373,7 @@ def ler_log():
             mem["visto"][m[1]] = int(quando)
             anota("caiu" if caiu else "saiu", m[1], "perdeu a conexão" if caiu else "saiu")
             continue
-        if t.startswith("Done (") or t.startswith("Stopping server"):
+        if t.startswith("Done (") or t.strip() == "Stopping server":   # o YAWP escreve "Stopping server. Saving..."
             mem["online"].clear()
             liga = t.startswith("Done (")
             anota("ligou" if liga else "desligou", None, "Servidor ligado" if liga else "Servidor desligado")
