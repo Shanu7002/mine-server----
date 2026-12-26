@@ -67,7 +67,7 @@ Para conferir no servidor: `ls ~/mcserver/mods`
 | Universal Graves | [graves-3.13.0+26.3.jar](https://modrinth.com/mod/yn9u3ypm/version/r9hY06vQ) |
 | WorldEdit | [worldedit-mod-7.4.6.jar](https://modrinth.com/mod/1u6JkXh5/version/ByRNkO83) |
 
-## Só no jogador (17)
+## Só no jogador (18)
 
 | Mod | Arquivo |
 |---|---|
@@ -86,5 +86,6 @@ Para conferir no servidor: `ls ~/mcserver/mods`
 | Punchy | punchy-3.2c-fabric-26.3.jar |
 | Sodium | sodium-fabric-0.9.4+mc26.3.jar |
 | Xaero's Minimap | xaerominimap-fabric-26.3-26.6.3.jar |
+| Xaero's World Map | xaeroworldmap-fabric-26.3-1.47.3.jar |
 | YetAnotherConfigLib | yet_another_config_lib_v3-3.9.12+26.3-fabric.jar |
 | Zoomify | zoomify-2.17.2+mc26.3-universal.jar |
