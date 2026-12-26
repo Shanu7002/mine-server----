@@ -5,7 +5,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.PlayerSpawnFinder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.CollisionGetter;
-import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -15,7 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Fora do modo aventura, o jogo ignora a altura do spawn e poe a pessoa no bloco mais alto da coluna,
- * ou seja, no teto do lobby. Com respawn_radius 0, usa aqui a mesma conta do modo aventura.
+ * ou seja, no teto do lobby. Aqui vale sempre a conta do modo aventura: o bloco do /setworldspawn, seja
+ * qual for o respawn_radius.
  */
 @Mixin(PlayerSpawnFinder.class)
 public abstract class SpawnExato {
@@ -26,8 +26,7 @@ public abstract class SpawnExato {
 
     @Inject(method = "findSpawn", at = @At("HEAD"), cancellable = true)
     private static void exato(ServerLevel mundo, BlockPos pos, CallbackInfoReturnable<CompletableFuture<Vec3>> volta) {
-        if (mundo.getGameRules().get(GameRules.RESPAWN_RADIUS) == 0) {
-            volta.setReturnValue(CompletableFuture.completedFuture(fixupSpawnHeight(mundo, pos)));
-        }
+        mundo.getChunk(pos);   // com o lobby descarregado (morte longe), o jogo nao acharia o chao
+        volta.setReturnValue(CompletableFuture.completedFuture(fixupSpawnHeight(mundo, pos)));
     }
 }
