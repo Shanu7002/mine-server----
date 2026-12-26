@@ -74,6 +74,8 @@ Troque X, Y e Z pelos cantos de cada área. No lobby ninguém quebra nem coloca 
 /yawp local minecraft:overworld entorno add flag place-blocks
 ```
 
+A proteção do próprio Minecraft fica desligada no `docker-compose.yml` (`SPAWN_PROTECTION: "0"`), então só o YAWP decide.
+
 Vale também para quem tem op. Para mexer no lobby, use `/yawp local minecraft:overworld lobby state enable false` e depois `true`. Faça o mesmo com `entorno`.
 
 ### Formigas

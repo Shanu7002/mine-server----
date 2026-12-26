@@ -23,6 +23,7 @@ services:
       SIMULATION_DISTANCE: "8"
       ONLINE_MODE: ${ONLINE_MODE:?rode o instalar.sh}
       SEED: ${SEED:-}
+      SPAWN_PROTECTION: "0"   # quem protege o lobby e o YAWP
     volumes:
       - ${PASTA:?rode o instalar.sh}:/data
 
