@@ -50,7 +50,7 @@ Qualquer jogador escolhe uma, sem op:
 
 ![Prévia das skins](skins/previa.jpg)
 
-Nomes: `apotheosis`, `astronauta`, `capivara`, `cavaleiro`, `dedetizador`, `mago`, `minerador`, `numeroab`, `patrulheiro`, `shanu7002` e `viking`. Quem entra sem skin ganha uma delas. Para pôr em outro jogador, com op, escreva o nick no fim. Para criar outra, ponha um PNG de 64x64 em `skins/`, sem espaço nem acento no nome, e rode o `instalar.sh`.
+Nomes: `apotheosis`, `astronauta`, `capivara`, `cavaleiro`, `dedetizador`, `mago`, `minerador`, `naruto_gaymer`, `numeroab`, `patrulheiro`, `shanu7002` e `viking`. Quem entra sem skin ganha uma delas. Para pôr em outro jogador, com op, escreva o nick no fim. Para criar outra, ponha um PNG de 64x64 em `skins/`, sem espaço nem acento no nome, e rode o `instalar.sh`.
 
 ### Colar uma construção pronta (WorldEdit)
 
