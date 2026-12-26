@@ -74,3 +74,16 @@ Na parte de jogadores, abra a aba **Teste**. Dê um nome, escolha todo mundo ou 
 ### Avisos no Discord
 
 Entrada, saída, morte, conquista, servidor ligado ou caído, e o resumo dos testes. Veja a pasta [discord](../discord/README.md).
+
+## Formigas
+
+Barra no topo da tela com a temperatura do PC do Quinco e quantas formigas ele já cozinhou. Aparece para ele e para quem estiver a até 16 blocos. A temperatura é de brincadeira: sobe quando ele anda, corre, bate, vai ao Nether, pega fogo ou cai na lava, e desce parado, na água ou na chuva. Não muda nada no jogo.
+
+O mod reconhece o nick dele sozinho. Se não reconhecer, ou para pôr em outra pessoa:
+
+```
+/tag NICK add formiga
+/tag NICK remove formiga
+```
+
+A contagem fica em `formigas.properties`, na pasta do servidor. Código em `formigas-mod`.
