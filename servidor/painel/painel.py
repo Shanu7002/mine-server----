@@ -3,7 +3,7 @@
 Le: o Fabric Exporter (TPS, chunks, entidades), o mod painel-do-servidor (ping), a resposta do jogo, os arquivos do servidor
 (estatisticas e log), e o proprio computador. So leitura: nao manda nenhum comando ao servidor.
 """
-import glob, json, os, re, socket, struct, threading, time, urllib.request, uuid, hashlib
+import glob, json, os, re, socket, struct, threading, time, urllib.request, uuid, hashlib, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SERVIDOR = os.environ.get("SERVIDOR", "minecraft")
@@ -199,24 +199,29 @@ def tamanho(pasta):
 
 
 def backups():
-    """Compara o que o backup.sh anotou com o que ainda esta na pasta."""
-    feitos = []
-    for linha in ler(os.path.join(DADOS, "backups.jsonl"), "").splitlines()[-60:]:
+    """Compara o que o backup.sh anotou com o que esta na pasta agora."""
+    feitos = {}
+    for linha in ler(os.path.join(DADOS, "backups.jsonl"), "").splitlines()[-200:]:
         try:
-            feitos.append(json.loads(linha))
-        except ValueError:
+            b = json.loads(linha)
+            feitos[os.path.basename(b["arquivo"])] = {"t": b["t"], "ok": bool(b["ok"]), "tamanho": b["tamanho"], "la": False}
+        except (ValueError, KeyError, TypeError):
             pass
+    for arq in glob.glob(os.path.join(BACKUPS, "minecraft-*.tar.gz")):
+        nome = os.path.basename(arq)
+        try:
+            st = os.stat(arq)
+        except OSError:
+            continue
+        b = feitos.setdefault(nome, {"t": int(st.st_mtime), "ok": True, "tamanho": st.st_size})
+        b["la"] = b["tamanho"] == st.st_size
     if not feitos:
         return None
-    for b in feitos:
-        try:
-            b["la"] = os.stat(os.path.join(BACKUPS, os.path.basename(b["arquivo"]))).st_size == b["tamanho"]
-        except (OSError, KeyError):
-            b["la"] = False
-    bons = [b for b in feitos if b.get("ok")]
-    u = feitos[-1]
-    return {"t": u["t"], "ok": u["ok"], "la": u["la"], "tamanho": u["tamanho"],
-            "guardados": sum(b["la"] for b in bons), "sumiram": sum(not b["la"] for b in bons)}
+    lista = sorted(({"arquivo": n, **b} for n, b in feitos.items()), key=lambda b: -b["t"])
+    u = lista[0]
+    return {"t": u["t"], "ok": u["ok"], "la": u["la"], "tamanho": u["tamanho"], "lista": lista[:30],
+            "guardados": sum(b["la"] for b in lista), "ocupam": sum(b["tamanho"] for b in lista if b["la"]),
+            "sumiram": sum(b["ok"] and not b["la"] for b in lista)}
 
 
 # ---------- jogadores ----------
@@ -257,9 +262,21 @@ def estatisticas():
 
 
 def de_24h(total):
-    """Diferenca para a foto mais antiga das ultimas 24 horas."""
-    velha = mem["fotos"][0]["s"] if mem["fotos"] else {}
-    return {n: {k: max(0, v - velha.get(n, {}).get(k, 0)) for k, v in s.items()} for n, s in total.items()}
+    """Soma o que cada um fez entre uma foto e a seguinte, nas ultimas 24 horas."""
+    dia = {}
+    fotos = [f["s"] for f in mem["fotos"]] + [total]
+    antes = dict(fotos[0])
+    for foto in fotos:
+        for nome, s in foto.items():
+            velho = antes.get(nome, {})
+            # O tempo jogado so diminui quando o mundo e trocado: ai a conta recomeca do zero.
+            if s["tempo"] < velho.get("tempo", 0):
+                velho = {}
+            d = dia.setdefault(nome, dict.fromkeys(s, 0))
+            for k, v in s.items():
+                d[k] += max(0, v - velho.get(k, 0))
+            antes[nome] = s
+    return dia
 
 
 REGISTRO = re.compile(r"^\[(?:\S+ )?(\d\d):(\d\d):(\d\d)(?:\.\d+)?\] \[[^\]]*\](?: \[[^\]]*\])?: (?:System chat: )?(.*)$")
@@ -361,6 +378,82 @@ def dentro():
     return None
 
 
+# ---------- mapa explorado ----------
+mapa = {}   # {dimensao: {"x,z" da regiao: {"i": inode, "t": ultima leitura, "g": gerados, "e": explorados}}}
+PASTAS = {"overworld": ["region", "dimensions/minecraft/overworld/region"],
+          "the_nether": ["DIM-1/region", "dimensions/minecraft/the_nether/region"],
+          "the_end": ["DIM1/region", "dimensions/minecraft/the_end/region"]}
+
+
+def visitado(f, inicio, setores):
+    """O jogo conta por quanto tempo teve jogador perto de cada chunk. Zero e chunk so gerado."""
+    f.seek(inicio * 4096)
+    tam, tipo = struct.unpack(">IB", f.read(5))
+    if tipo not in (1, 2, 3) or not 1 < tam <= setores * 4096:
+        return False
+    dados = f.read(tam - 1)
+    dados = zlib.decompress(dados, 47) if tipo != 3 else dados
+    k = dados.find(b"\x04\x00\x0dInhabitedTime")
+    return k >= 0 and struct.unpack(">q", dados[k + 16:k + 24])[0] > 0
+
+
+def ler_regiao(arq, r):
+    """Cada .mca guarda 32 por 32 chunks. So abre os que mudaram desde a ultima leitura."""
+    st = os.stat(arq)
+    if not r or r["i"] != st.st_ino:
+        r = {"i": st.st_ino, "t": 0, "g": 0, "e": 0}
+    if st.st_mtime < r["t"] - 60 or st.st_size < 8192:
+        return r
+    agora = int(time.time())
+    with open(arq, "rb") as f:
+        lugar = struct.unpack(">1024I", f.read(4096))
+        salvo = struct.unpack(">1024I", f.read(4096))
+        gerados, explorados = 0, r["e"]
+        for n in range(1024):
+            if not lugar[n]:
+                continue
+            gerados |= 1 << n
+            if not explorados >> n & 1 and salvo[n] >= r["t"] - 60:
+                try:
+                    if visitado(f, lugar[n] >> 8, lugar[n] & 255):
+                        explorados |= 1 << n
+                except (OSError, struct.error, zlib.error):
+                    pass
+                if n % 16 == 0:
+                    time.sleep(0.01)  # sem pressa, para nao disputar processador com o jogo
+    return {"i": st.st_ino, "t": agora, "g": gerados, "e": explorados & gerados}
+
+
+def laco_mapa():
+    guardado = os.path.join(DADOS, "mapa.json")
+    mapa.update(ler_json(guardado, {}))
+    while True:
+        try:
+            base = pasta_mundo()
+            for dim, pastas in PASTAS.items():
+                novo, velho = {}, mapa.get(dim, {})
+                for p in pastas:
+                    for arq in glob.glob(os.path.join(glob.escape(base), p, "r.*.mca")):
+                        chave = ",".join(os.path.basename(arq).split(".")[1:3])
+                        try:
+                            novo[chave] = ler_regiao(arq, velho.get(chave))
+                        except (OSError, struct.error):
+                            if chave in velho:
+                                novo[chave] = velho[chave]
+                mapa[dim] = novo
+            with open(guardado + ".novo", "w") as f:
+                json.dump(mapa, f)
+            os.replace(guardado + ".novo", guardado)
+        except Exception as e:
+            print("Erro no mapa:", repr(e))
+        time.sleep(120)
+
+
+def mapa_pagina():
+    """Dois numeros em hexadecimal por regiao: chunks explorados e chunks gerados."""
+    return {d: {k: ["%x" % r["e"], "%x" % r["g"]] for k, r in list(rs.items()) if r["g"]} for d, rs in list(mapa.items())}
+
+
 # ---------- coleta ----------
 def ciclo(cont):
     agora = int(time.time())
@@ -436,6 +529,9 @@ class Pagina(BaseHTTPRequestHandler):
             with trava:
                 corpo = json.dumps(estado).encode()
             tipo = "application/json"
+        elif caminho == "/api/mapa":
+            corpo = json.dumps(mapa_pagina()).encode()
+            tipo = "application/json"
         elif caminho == "/":
             corpo = (ler(os.path.join(AQUI, "index.html")) or "").encode()
             tipo = "text/html; charset=utf-8"
@@ -453,7 +549,7 @@ class Pagina(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     mem.update(ler_json(os.path.join(DADOS, "painel.json"), {}))
-    for f in (laco, laco_mundo):
+    for f in (laco, laco_mundo, laco_mapa):
         threading.Thread(target=f, daemon=True).start()
     print("Painel no ar na porta", PORTA)
     ThreadingHTTPServer(("", PORTA), Pagina).serve_forever()
