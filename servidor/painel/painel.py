@@ -392,6 +392,14 @@ def dentro():
     return {}
 
 
+def pcs():
+    """PC de quem aceitou a telemetria (mod pc-do-jogador). So vale a medida dos ultimos 30 segundos."""
+    d = ler_json(os.path.join(MUNDO, "painel-pcs.json"), {})
+    if not isinstance(d, dict):
+        return {}
+    return {n: v for n, v in d.items() if isinstance(v, dict) and abs(time.time() - (v.get("t") or 0)) < 30}
+
+
 # ---------- testes ----------
 # Um teste guarda so o trecho entre comecar e parar. O resto do painel nao depende dele.
 testes = {"atual": None, "feitos": []}
@@ -627,6 +635,7 @@ def ciclo(cont):
         except Exception as e:   # um erro no teste nao pode parar o resto do painel
             print("Erro no teste:", repr(e))
         dia = de_24h(ciclo.total)
+        maquinas = pcs() if j["ligado"] else {}
         jogadores = []
         for nome in sorted(set(ciclo.total) | set(mem["online"]) | set(mem["visto"])):
             on = mem["online"].get(nome)
@@ -634,6 +643,7 @@ def ciclo(cont):
                 "nome": nome, "online": bool(on), "desde": on and on["desde"], "visto": mem["visto"].get(nome),
                 # O jogo mede a cada 15 segundos. Zero quer dizer que ainda nao mediu.
                 "ping": ((pings or {}).get(nome) or None) if on else None,
+                "maquina": maquinas.get(nome) if on else None,
                 "total": ciclo.total.get(nome), "dia": dia.get(nome)})
         novo = {"agora": agora, "jogo": j, "pc": pc, "mundo": ciclo.mundo, "jogadores": jogadores,
                 "eventos": mem["eventos"][::-1][:60], "hist": mem["hist"],

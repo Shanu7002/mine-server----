@@ -118,12 +118,18 @@ const grafico=(lugar,fixo)=>([c,nome,f,min])=>{const svg=S('svg',{viewBox:'0 0 1
 const gr=G.map(grafico('gg'));
 function tabela(h){const m=new Map();h.forEach(p=>{const k=Math.floor(p[0]/3600);if(!m.has(k))m.set(k,[]);m.get(k).push(p)});const T=$('tab'),md=(l,c)=>{const v=l.map(p=>p[c]).filter(ok);return v.length?v.reduce((a,b)=>a+b)/v.length:null},mm=(l,c)=>{const v=l.map(p=>p[c]).filter(ok);return v.length?Math.max(...v):null};
  T.replaceChildren(E('thead','',E('tr','',...['Hora','Máx. de jogadores','TPS','Tick','Chunks','Processador','Memória do jogo'].map(x=>E('th','',x)))),E('tbody','',...[...m].reverse().map(([k,l])=>E('tr','',...[hora(k*3600),tr(mm(l,1)),tr(md(l,3),n1.format),tr(md(l,2),n1.format,' ms'),tr(md(l,4),v=>nf.format(Math.round(v))),tr(md(l,5),v=>Math.round(v)+'%'),tr(md(l,6),n1.format,' GB')].map(x=>E('td','',x))))))}
+// PC de quem aceitou a telemetria. -1 quer dizer que aquele PC nao mostra a medida.
+function maq(m,lin){if(!m)return;const v=x=>ok(x)&&x>=0,g=x=>n1.format(x/1024);
+ if(v(m.fps))lin('PC: FPS',nf.format(m.fps));
+ lin('PC: temperatura',v(m.tcpu)?m.tcpu+'\u00a0°C':'não mostra');if(v(m.tgpu))lin('Vídeo: temperatura',m.tgpu+'\u00a0°C');
+ if(v(m.cpu))lin('PC: processador',m.cpu+'%');if(v(m.gpu))lin('Vídeo: uso',m.gpu+'%');
+ if(v(m.mem)&&v(m.memt))lin('PC: memória',g(m.mem)+' / '+g(m.memt)+'\u00a0GB');if(m.nome)lin('PC: modelo',m.nome)}
 function jogadores(){const d=D,te=per=='teste',T=te?visto():null;$('teste').hidden=!te;$('nota').hidden=te;if(te)teste();
  if(te)for(const j of d.jogadores)j.teste=T&&T.jog[j.nome];
  const L=d.jogadores.filter(j=>!te||T&&(j.teste||T.ping[j.nome])).sort((a,b)=>b.online-a.online||(b.visto||0)-(a.visto||0));
  $('nota').textContent=per=='dia'&&d.desde_foto&&d.agora-d.desde_foto<82800?'O painel começou a contar há '+dur(d.agora-d.desde_foto)+'.':'Quem está jogando tem os números atualizados a cada 10 segundos.';
  $('lista').replaceChildren(...L.map(j=>{const s=j[per]||{},dl=E('dl'),lin=(a,b)=>dl.append(E('div','',E('dt','',a),E('dd','',b)));
-  if(te){const p=T.ping[j.nome];lin('Ping médio',p?Math.round(p[1]/p[0])+' ms':'–');lin('Pior ping',p?p[3]+' ms':'–')}else if(j.online){lin('Ping',ok(j.ping)?j.ping+' ms':'medindo')}LIN.forEach(([k,t,f])=>lin(t,tr(s[k],f)));
+  if(te){const p=T.ping[j.nome];lin('Ping médio',p?Math.round(p[1]/p[0])+' ms':'–');lin('Pior ping',p?p[3]+' ms':'–')}else if(j.online){lin('Ping',ok(j.ping)?j.ping+' ms':'medindo')}LIN.forEach(([k,t,f])=>lin(t,tr(s[k],f)));if(!te&&j.online)maq(j.maquina,lin);
   return E('div','jog'+(j.online?'':' off'),E('div','cab',cara(j.nome),E('div','',E('h3','',j.nome),E('p','',j.online?'Jogando há '+dur(d.agora-j.desde):j.visto?'Saiu '+quando(j.visto,d.agora):'Fora do servidor'))),dl)}));
  if(!L.length&&!te)$('lista').append(E('p','vazio','Ninguém entrou ainda. Os jogadores aparecem aqui depois do primeiro acesso.'));
  $('tjog').hidden=!te||!L.length;$('rkp').textContent=te?T?T.nome:'Nenhum teste ainda':per=='dia'?'Últimas 24 horas':'Desde o início do mundo';
