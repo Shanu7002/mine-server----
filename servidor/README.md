@@ -1,6 +1,6 @@
 # Pasta do servidor
 
-Tudo que é preciso para montar o servidor de novo em qualquer Linux com Docker.
+Tudo que é preciso para montar o servidor de novo em qualquer Linux com Docker. O painel fica na pasta [telemetria](../telemetria/README.md), e o `instalar.sh` daqui sobe os dois.
 
 | Arquivo | Para quê |
 |---|---|
@@ -11,8 +11,9 @@ Tudo que é preciso para montar o servidor de novo em qualquer Linux com Docker.
 | `backup.sh` e `restaurar.sh` | Guardam e voltam o servidor inteiro |
 | `backup-automatico.sh` | Backup de todo dia às 5h, guardando os 3 últimos |
 | `guardar-config.sh` | Copia as configurações dos mods para subir aqui |
-| `painel/` | Painel de telemetria |
-| `mods/` e `painel-mod/` | Mod próprio que entrega o ping e o TPS ao painel e salva as estatísticas, e o código dele |
+| `mods/` | Os `.jar` dos nossos mods, que o instalador copia para o servidor |
+| `formigas-mod/` e `spawn-mod/` | Código dos nossos mods de jogo |
+| `dados-painel/` | Só no notebook: dados do painel, link do Discord e registro dos backups. Não vai para o GitHub |
 
 ## Montar ou atualizar
 
@@ -76,21 +77,9 @@ Para guardar um automático para sempre, copie o arquivo para fora da pasta `aut
 
 Fora do modo aventura, o jogo ignora a altura do `/setworldspawn` e põe a pessoa no bloco mais alto, ou seja, no teto do lobby. O mod `spawn-exato` (nosso, código em `spawn-mod`) resolve: com `/gamerule respawn_radius 0`, todo mundo nasce no bloco definido. Quem dormiu em cama continua nascendo na cama.
 
-## Painel
-
-Abre em `http://IP-DO-TAILSCALE:8080`, só para quem está no Tailscale ou na rede da casa. Não abra a porta 8080 no roteador. Guarda 24 horas de histórico e só lê o servidor, sem mandar comandos.
-
-### Fazer um teste
-
-Na parte de jogadores, abra a aba **Teste**. Dê um nome, escolha todo mundo ou um jogador só e, se quiser, ponha os minutos. Sem minutos, ele roda até alguém apertar **Parar teste**. O painel mede TPS, tick, ping, chunks, processador e memória a cada 5 segundos, e guarda os 30 últimos testes para comparar. O resto do painel continua funcionando igual. O painel não tem senha, então qualquer um do grupo pode começar ou parar um teste.
-
-### Avisos no Discord
-
-Entrada, saída, morte, conquista, servidor ligado ou caído, e o resumo dos testes. Veja a pasta [discord](../discord/README.md).
-
 ## Formigas
 
-Barra no topo da tela com a temperatura do PC do Quinco e quantas formigas ele já cozinhou. Aparece para ele e para quem estiver a até 16 blocos. Se ele aceitou a telemetria do PC, a temperatura é a de verdade. Senão, é de brincadeira: sobe quando ele anda, corre, bate, vai ao Nether, pega fogo ou cai na lava, e desce parado, na água ou na chuva. Não muda nada no jogo.
+Barra no topo da tela com a temperatura do PC do Quinco e quantas formigas ele já cozinhou. Aparece para ele e para quem estiver a até 16 blocos. Se ele aceitou a [telemetria do PC](../telemetria/README.md#telemetria-dos-pcs), a temperatura é a de verdade. Senão, é de brincadeira: sobe quando ele anda, corre, bate, vai ao Nether, pega fogo ou cai na lava, e desce parado, na água ou na chuva. Não muda nada no jogo.
 
 O mod reconhece o nick dele sozinho. Se não reconhecer, ou para pôr em outra pessoa:
 
@@ -100,13 +89,3 @@ O mod reconhece o nick dele sozinho. Se não reconhecer, ou para pôr em outra p
 ```
 
 A contagem fica em `formigas.properties`, na pasta do servidor. Código em `formigas-mod`.
-
-## Telemetria dos PCs
-
-Opcional. O instalador dos jogadores pergunta a cada um, e só entra para quem responder S. O painel mostra, no cartão de quem está jogando: FPS, temperatura, uso do processador, da placa de vídeo e da memória, e o modelo do processador.
-
-- Só mede com o jogo aberto e dentro deste servidor. Vai pela própria conexão do jogo.
-- Sem ser administrador, muitos PCs com Windows não mostram a temperatura do processador. A da placa de vídeo só aparece em NVIDIA.
-- Guarda só a última medida, em `painel-pcs.json`, na pasta do servidor. Não há histórico.
-
-Código em `pc-mod`.

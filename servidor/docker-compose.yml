@@ -44,7 +44,7 @@ services:
       TZ: America/Sao_Paulo
       SERVIDOR: minecraft
     volumes:
-      - ./painel:/app:ro
+      - ../telemetria/painel:/app:ro
       - ../discord:/discord:ro
       - ./dados-painel:/dados
       - ${PASTA}:/mundo:ro
