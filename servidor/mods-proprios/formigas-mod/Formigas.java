@@ -20,6 +20,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
@@ -37,19 +38,13 @@ import net.minecraft.world.level.Level;
  * telemetria (mod pc-do-jogador), a temperatura e a de verdade. Senao e inventada e sobe com o que ele
  * faz no jogo. Nao mexe em nada do jogo em si.
  * Vale para o nick dele e para quem tiver a etiqueta: /tag NICK add formiga
+ * Os textos ficam em data/formigas/lang: cada jogador ve no idioma do jogo dele.
  */
 public final class Formigas implements ModInitializer {
     private static final String NICK = "(qu|k)[ie]n?[ckq]+u?o.*2014.*";
     private static final double FRIO = 45, PERTO = 16;
     private static final long[] MARCOS = {10, 50, 100, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000};
-    private static final String[] TITULOS = {"Ant Stomper", "Exterminator", "Enemy of the Anthill",
-            "Anteater", "Giant Anteater", "Cooler from Hell", "Terror of the Queen", "End of the Anthill",
-            "Mass Extinction", "Legend of the Ants", "God of Bug Spray"};
-    private static final String[] ENTRADAS = {"The ants already felt the cooler spin up.",
-            "The motherboard anthill is on high alert.", "The queen ordered everyone out of the case.",
-            "Some ants are packing their bags."};
-    private static final String[] SUSTOS = {"An ant got into the power supply.", "They found the way to the graphics card.",
-            "Ants are nesting in the cooler.", "They chewed through a cable. It was important."};
+    private static final int ENTRADAS = 4, SUSTOS = 4;
 
     private static final Random SORTE = new Random();
     private static final Map<UUID, Pc> DENTRO = new HashMap<>();
@@ -115,13 +110,14 @@ public final class Formigas implements ModInitializer {
     }
 
     private static void chegou(MinecraftServer s, ServerPlayer j, Pc pc) {
-        pc.barra = new ServerBossEvent(UUID.randomUUID(), Component.literal(""), BossBarColor.GREEN, BossBarOverlay.NOTCHED_10);
+        pc.barra = new ServerBossEvent(UUID.randomUUID(), Component.empty(), BossBarColor.GREEN, BossBarOverlay.NOTCHED_10);
         pc.x = j.getX();
         pc.y = j.getY();
         pc.z = j.getZ();
-        falar(s, nome(j) + "'s PC is on. " + ENTRADAS[SORTE.nextInt(ENTRADAS.length)]
-                + (pc.mortas > 0 ? " So far: " + formigas(pc.mortas) + "." : ""), ChatFormatting.GOLD);
-        titulo(j, "PC is on", "Hotter PC, more dead ants", ChatFormatting.GOLD);
+        Component entrada = Component.translatable("formigas.entrada." + SORTE.nextInt(ENTRADAS));
+        falar(s, pc.mortas > 0 ? Component.translatable("formigas.ligou_de_novo", nome(j), entrada, formigas(pc.mortas))
+                : Component.translatable("formigas.ligou", nome(j), entrada), ChatFormatting.GOLD);
+        titulo(j, Component.translatable("formigas.titulo"), Component.translatable("formigas.subtitulo"), ChatFormatting.GOLD);
     }
 
     private static void viver(MinecraftServer s, ServerPlayer j, Pc pc, List<ServerPlayer> todos) {
@@ -146,7 +142,7 @@ public final class Formigas implements ModInitializer {
 
         if (!deVerdade && pc.segundos % 60 == 0 && SORTE.nextInt(20) == 0) {
             pc.temp += 12;
-            j.sendOverlayMessage(Component.literal(SUSTOS[SORTE.nextInt(SUSTOS.length)] + " +12 °C").withStyle(ChatFormatting.RED));
+            j.sendOverlayMessage(Component.translatable("formigas.susto." + SORTE.nextInt(SUSTOS)).withStyle(ChatFormatting.RED));
         }
 
         long antes = pc.mortas;
@@ -162,12 +158,12 @@ public final class Formigas implements ModInitializer {
         }
         for (int i = 0; i < MARCOS.length; i++) {
             if (antes < MARCOS[i] && pc.mortas >= MARCOS[i]) {
-                falar(s, nome(j) + " passed " + formigas(MARCOS[i]) + " and became " + TITULOS[i] + "!", ChatFormatting.GREEN);
+                falar(s, Component.translatable("formigas.marco", nome(j), formigas(MARCOS[i]), cargo(MARCOS[i])), ChatFormatting.GREEN);
             }
         }
 
-        pc.barra.setName(Component.literal(String.format(Locale.ROOT, "%s's PC: %.0f °C%s  |  %s  |  %s",
-                nome(j), pc.temp, deVerdade ? " (real)" : "", formigas(pc.mortas), cargo(pc.mortas))));
+        pc.barra.setName(Component.translatable(deVerdade ? "formigas.barra_real" : "formigas.barra",
+                nome(j), "" + Math.round(pc.temp), formigas(pc.mortas), cargo(pc.mortas)));
         pc.barra.setProgress((float) Math.max(0, Math.min(1, (pc.temp - 30) / 70)));
         pc.barra.setColor(pc.temp >= 80 ? BossBarColor.RED : pc.temp >= 60 ? BossBarColor.YELLOW : BossBarColor.GREEN);
         // So ele e quem esta por perto veem a barra.
@@ -189,12 +185,13 @@ public final class Formigas implements ModInitializer {
         if (!deVerdade) pc.temp = 60;
         j.level().sendParticles(ParticleTypes.LARGE_SMOKE, j.getX(), j.getY() + 1, j.getZ(), 60, 0.5, 0.8, 0.5, 0.03);
         j.level().playSound(null, j.getX(), j.getY(), j.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1, 0.8f);
-        titulo(j, "OVERHEATED", formigas(cozidas) + " at once", ChatFormatting.RED);
+        titulo(j, Component.translatable("formigas.quente"), Component.translatable("formigas.de_uma_vez", formigas(cozidas)), ChatFormatting.RED);
         // No chat de todos, no maximo uma vez a cada 10 minutos.
         long agora = System.currentTimeMillis();
         if (agora - pc.avisou >= 600_000) {
             pc.avisou = agora;
-            falar(s, nome(j) + "'s PC hit " + Math.round(pico) + " °C" + (deVerdade ? " (real)" : "") + ": " + formigas(cozidas) + " at once.", ChatFormatting.RED);
+            falar(s, Component.translatable(deVerdade ? "formigas.pico_real" : "formigas.pico",
+                    nome(j), "" + Math.round(pico), formigas(cozidas)), ChatFormatting.RED);
         }
         gravar(j.getUUID(), pc);
     }
@@ -206,28 +203,28 @@ public final class Formigas implements ModInitializer {
         return -1;
     }
 
-    private static String cargo(long mortas) {
-        String c = "Host";
-        for (int i = 0; i < MARCOS.length; i++) if (mortas >= MARCOS[i]) c = TITULOS[i];
-        return c;
+    private static Component cargo(long mortas) {
+        int c = 0;
+        while (c < MARCOS.length && mortas >= MARCOS[c]) c++;
+        return Component.translatable("formigas.cargo." + c);
     }
 
     private static String nome(ServerPlayer j) {
         return j.getScoreboardName();
     }
 
-    private static String formigas(long n) {
-        return String.format(Locale.ROOT, "%,d", n) + (n == 1 ? " dead ant" : " dead ants");
+    private static Component formigas(long n) {
+        return Component.translatable(n == 1 ? "formigas.morta" : "formigas.mortas", String.format(Locale.ROOT, "%,d", n).replace(',', ' '));
     }
 
-    private static void falar(MinecraftServer s, String texto, ChatFormatting cor) {
-        s.getPlayerList().broadcastSystemMessage(Component.literal(texto).withStyle(cor), false);
+    private static void falar(MinecraftServer s, MutableComponent texto, ChatFormatting cor) {
+        s.getPlayerList().broadcastSystemMessage(texto.withStyle(cor), false);
     }
 
-    private static void titulo(ServerPlayer j, String grande, String pequeno, ChatFormatting cor) {
+    private static void titulo(ServerPlayer j, MutableComponent grande, Component pequeno, ChatFormatting cor) {
         j.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 15));
-        j.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(pequeno)));
-        j.connection.send(new ClientboundSetTitleTextPacket(Component.literal(grande).withStyle(cor)));
+        j.connection.send(new ClientboundSetSubtitleTextPacket(pequeno));
+        j.connection.send(new ClientboundSetTitleTextPacket(grande.withStyle(cor)));
     }
 
     private static Properties tudo() {
