@@ -11,6 +11,7 @@ Tudo que é preciso para montar o servidor de novo em qualquer Linux com Docker.
 | `backup.sh` e `restaurar.sh` | Guardam e voltam o servidor inteiro |
 | `guardar-config.sh` | Copia as configurações dos mods para subir aqui |
 | `painel/` | Painel de telemetria |
+| `mods/` e `painel-mod/` | Mod próprio que entrega o ping ao painel e salva as estatísticas, e o código dele |
 
 ## Montar ou atualizar
 

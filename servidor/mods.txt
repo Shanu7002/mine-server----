@@ -1,5 +1,6 @@
 # Mods do servidor (Minecraft 26.3, Fabric). Uma linha por mod: sha1, arquivo, origem.
-# origem: projeto/versao no Modrinth, ou "repo" quando o .jar esta em usuarios/mods deste repositorio.
+# origem: projeto/versao no Modrinth, "repo" quando o .jar esta em usuarios/mods
+# ou "servidor" quando esta em servidor/mods, para os que o jogador nao instala.
 # Para trocar um mod, mude a linha e rode instalar.sh de novo.
 26d713b838628af37d60dd40934ce425bfccca1f  3d-maps-0.8.2.jar  s4WQHerM/ArCyixUt
 4b23c4cd3ebee5c2bed8ef10ac497eaa1e71d528  advancednetherite-fabric-2.4.4-26.3.jar  CFX9ftUJ/B1BwWD6L
@@ -52,3 +53,4 @@ e7c06932ae7ac1a0bc489cca2ef6c28bacdce606  variantsandventures-fabric-1.0.31+mc26
 06f606064a00bd6246bc39a330742c83c4d2bfdd  visualworkbench-v26.3.0-mc26.3.x+fabric.jar  kfqD1JRw/rcsB2H1O
 e435cf1501109af058353feaab6f9aeded047261  wanderingtradermayleave-26.3.0-2.1.jar  kj7dPTJo/dmXzrRDZ
 72be66de6f963be0e8006cada66add088ca76e4a  waystones-fabric-26.3-26.3.0.4.jar  LOpKHB2A/ErVJRuWP
+853519f9112bce4ba876fa408fcc5113eef7aefb  painel-do-servidor-1.0.0.jar  servidor
