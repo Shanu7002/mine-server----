@@ -135,6 +135,33 @@ try {
         Write-Host "Abra o jogo uma vez e rode de novo para ligar os pacotes do Continuity e do Punchy." -ForegroundColor Yellow
     }
 
+    # Luz dinâmica no modo leve. O padrão do mod é "fancy", que derruba o FPS.
+    $luz = Join-Path (Join-Path $Pasta "config") "lambdynlights.toml"
+    $utf8Luz = New-Object System.Text.UTF8Encoding($false)
+    $textoLuz = $null
+    if (Test-Path -LiteralPath $luz) { $textoLuz = [IO.File]::ReadAllText($luz, $utf8Luz) }
+    else {
+        # Ainda não abriu o jogo com o mod: usa a configuração que vem dentro dele.
+        $jarLuz = @(Get-ChildItem -LiteralPath $destino -Filter "lambdynamiclights-*.jar" -File)[0]
+        if ($jarLuz) {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip = [IO.Compression.ZipFile]::OpenRead($jarLuz.FullName)
+            try {
+                $item = $zip.GetEntry("lambdynlights.toml")
+                if ($item) {
+                    $leitor = New-Object IO.StreamReader($item.Open(), $utf8Luz)
+                    try { $textoLuz = $leitor.ReadToEnd() } finally { $leitor.Dispose() }
+                }
+            }
+            finally { $zip.Dispose() }
+        }
+    }
+    if ($textoLuz -match '(?m)^mode\s*=\s*"fancy"') {
+        New-Item -ItemType Directory -Path (Split-Path $luz) -Force | Out-Null
+        [IO.File]::WriteAllText($luz, ($textoLuz -replace '(?m)^mode\s*=\s*"fancy"', 'mode = "fastest"'), $utf8Luz)
+        Write-Host "Luz dinâmica no modo leve, para não derrubar o FPS."
+    }
+
     # 3. Instala o Fabric Loader como uma versão nova, sem mexer nas que já existem.
     $pastaPerfil = Join-Path (Join-Path $Pasta "versions") $perfil
     New-Item -ItemType Directory -Path $pastaPerfil -Force | Out-Null
