@@ -14,7 +14,7 @@ services:
       EULA: "TRUE"
       TYPE: FABRIC
       VERSION: "26.3"
-      FABRIC_LOADER_VERSION: "0.20.1"
+      MODRINTH_PROJECTS: "fabric-api"
       MEMORY: ${MEMORIA:-12G}
       TZ: America/Sao_Paulo
       UID: ${DONO_UID:-1000}
@@ -32,8 +32,10 @@ services:
     user: "${DONO_UID:-1000}:${DONO_GID:-1000}"
     command: ["python", "-u", "/app/painel.py"]
     read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     mem_limit: 128m
     ports:
       - "${PORTA_PAINEL:-8080}:8080"
