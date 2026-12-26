@@ -74,7 +74,7 @@ baixar_mods() {
     confere "$sha" "$novos/$arquivo" && continue
     if confere "$sha" "$PASTA/mods/$arquivo"; then cp "$PASTA/mods/$arquivo" "$novos/$arquivo"
     elif [ "$origem" = repo ]; then cp "../usuarios/mods/$arquivo" "$novos/$arquivo"
-    elif [ "$origem" = servidor ]; then cp "mods/$arquivo" "$novos/$arquivo"
+    elif [ "$origem" = servidor ]; then cp "mods-proprios/$arquivo" "$novos/$arquivo"
     else
       echo "Baixando $arquivo"
       curl -fsSL --retry 3 -o "$novos/$arquivo" "${CDN:-https://cdn.modrinth.com}/data/${origem%/*}/versions/${origem#*/}/${arquivo//+/%2B}" </dev/null

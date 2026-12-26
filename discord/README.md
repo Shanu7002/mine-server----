@@ -1,23 +1,19 @@
 # Avisos no Discord
 
-O painel manda mensagens num canal do Discord por um **webhook**: um link do próprio canal que só serve para escrever nele. Não é um bot com conta. Ele não lê o chat nem responde comando.
+O painel manda mensagens num canal por um **webhook**, um link que só serve para escrever nele. Não é um bot com conta: não lê o chat nem responde comando.
 
 ## Ligar
 
-Antes, o servidor precisa estar atualizado pelo `instalar.sh` da pasta [servidor](../servidor/README.md).
-
 1. No Discord, em **Configurações do servidor > Integrações > Webhooks**, crie um webhook, escolha o canal e copie o link. Precisa da permissão de gerenciar webhooks.
-2. No notebook do servidor, rode o comando abaixo, cole o link e aperte Enter:
+2. No notebook, rode o comando abaixo, cole o link e aperte Enter:
 
 ```
 read -rp "Link do webhook: " L && (umask 077; echo "$L" > ~/mine-server/servidor/dados-painel/discord.txt)
 ```
 
-Em alguns segundos aparece no canal: "O painel do servidor vai avisar por aqui". Não precisa reiniciar nada.
+Em alguns segundos o canal recebe "O painel do servidor vai avisar por aqui". Para desligar: `rm ~/mine-server/servidor/dados-painel/discord.txt`
 
-**Nunca ponha esse link no GitHub.** Este repositório é público, e quem tem o link consegue escrever no canal. O arquivo fica só no notebook, numa pasta que o Git ignora. Se o link vazar, apague o webhook no Discord e crie outro.
-
-Para desligar os avisos: `rm ~/mine-server/servidor/dados-painel/discord.txt`
+**Nunca ponha esse link no GitHub.** O repositório é público, e quem tem o link consegue escrever no canal. Se vazar, apague o webhook no Discord e crie outro.
 
 ## O que ele avisa
 
@@ -36,13 +32,8 @@ Para desligar os avisos: `rm ~/mine-server/servidor/dados-painel/discord.txt`
 
 O chat do jogo e as coordenadas não vão para o Discord.
 
-## Limites
+Se o notebook ficar sem internet, os avisos esperam até 6 horas e chegam com o horário certo. Com ele desligado, nada é enviado.
 
-- Se o notebook desligar ou ficar sem internet, nada chega na hora, porque é ele quem manda. Sem internet, os avisos esperam até 6 horas e chegam com o horário certo.
-- Com um jogador só, não dá para saber se caiu a internet dele ou a do servidor. Aparece só que ele perdeu a conexão.
+## Mudar um aviso
 
-## Onde fica no código
-
-Em `avisos.py`, nesta pasta. O painel do servidor carrega esse arquivo, então não tem outro programa para ligar. Os textos estão em `evento_discord`, `vigia` e `aviso_teste`.
-
-Depois de mudar algo aqui, no notebook: `git -C ~/mine-server pull && docker restart painel`
+Os textos estão em `avisos.py`, que o painel carrega. Depois de mudar, no notebook: `git -C ~/mine-server pull && docker restart painel`

@@ -1,6 +1,6 @@
 # Mods do servidor (Minecraft 26.3, Fabric). Uma linha por mod: sha1, arquivo, origem.
 # origem: projeto/versao no Modrinth, "repo" quando o .jar esta em usuarios/mods
-# ou "servidor" quando esta em servidor/mods, para os que o jogador nao instala.
+# ou "servidor" quando esta em servidor/mods-proprios, para os que o jogador nao instala.
 # Para trocar um mod, mude a linha e rode instalar.sh de novo.
 26d713b838628af37d60dd40934ce425bfccca1f  3d-maps-0.8.2.jar  s4WQHerM/ArCyixUt
 4b23c4cd3ebee5c2bed8ef10ac497eaa1e71d528  advancednetherite-fabric-2.4.4-26.3.jar  CFX9ftUJ/B1BwWD6L
