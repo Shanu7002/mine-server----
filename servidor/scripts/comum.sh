@@ -11,5 +11,6 @@ confere() { [ -f "$2" ] && echo "$1  $2" | sha1sum -c --status -; }   # sha1, ar
 
 diz() { echo "$(date +'%F %T') $*"; }
 jogo() { timeout 20 docker exec minecraft rcon-cli "$@" 2>/dev/null </dev/null; }
-avisa() { diz "aviso: $1"; jogo tellraw @a "{\"text\":\"$1\",\"color\":\"gold\"}" >/dev/null || diz "o jogo nao respondeu ao aviso"; }
+# chave, texto em ingles. A chave esta em telemetria/painel-mod/data: cada jogador ve no idioma dele.
+avisa() { diz "aviso: $2"; jogo tellraw @a "{\"translate\":\"$1\",\"fallback\":\"$2\",\"color\":\"gold\"}" >/dev/null || diz "o jogo nao respondeu ao aviso"; }
 automatico_mais_novo() { find "$AUTOMATICOS" -maxdepth 1 -type f -name 'automatico-*.tar.gz' -printf '%f\n' | sort | tail -1; }
