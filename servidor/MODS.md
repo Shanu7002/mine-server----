@@ -40,7 +40,7 @@ Para conferir no servidor: `ls ~/mcserver/mods`
 | Wandering Trader May Leave | [wanderingtradermayleave-26.3.0-2.1.jar](https://modrinth.com/mod/kj7dPTJo/version/dmXzrRDZ) |
 | Waystones | [waystones-fabric-26.3-26.3.0.4.jar](https://modrinth.com/mod/LOpKHB2A/version/ErVJRuWP) |
 
-## Só no servidor (26)
+## Só no servidor (27)
 
 | Mod | Arquivo |
 |---|---|
@@ -52,6 +52,7 @@ Para conferir no servidor: `ls ~/mcserver/mods`
 | Painel do servidor (nosso: ping, TPS e estatísticas) | [painel-do-servidor-1.1.0.jar](mods/painel-do-servidor-1.1.0.jar) |
 | Formigas (nosso: a barra do PC do Quinco) | [formigas-1.1.0.jar](mods/formigas-1.1.0.jar) |
 | PC do jogador (nosso: telemetria; no PC, só de quem aceitar) | [pc-do-jogador-1.0.0.jar](mods/pc-do-jogador-1.0.0.jar) |
+| Spawn exato (nosso: nascer no bloco definido, mesmo com teto) | [spawn-exato-1.0.0.jar](mods/spawn-exato-1.0.0.jar) |
 | FallingTree | [FallingTree-26.3-25.jar](https://modrinth.com/mod/Fb4jn8m6/version/8f8067Sq) |
 | FerriteCore | [ferritecore-9.0.0-fabric.jar](https://modrinth.com/mod/uXXizFIs/version/d5ddUdiB) |
 | JamLib | [jamlib-fabric-2.3.3-26.3.x.jar](https://modrinth.com/mod/IYY9Siz8/version/nlVdNwtg) |

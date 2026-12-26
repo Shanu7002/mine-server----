@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
 # Guarda o servidor inteiro (mundo, mods e config) em ~/backups-minecraft. Desliga o jogo enquanto copia.
-# Os antigos nao sao apagados: de vez em quando, veja quanto espaco ocupam.
+# Nunca apaga nada: de vez em quando, veja quanto espaco os backups ocupam.
+# O backup-automatico.sh chama este com "automatico", e ai a copia vai para a subpasta automaticos.
 set -euo pipefail
 cd "$(dirname "$0")"; . ./.env
-destino="${BACKUPS:-$HOME/backups-minecraft}"; mkdir -p "$destino"
-arquivo="$destino/minecraft-$(date +%F_%H-%M-%S).tar.gz"
+destino="${BACKUPS:-$HOME/backups-minecraft}"; nome=minecraft
+[ "${1:-}" != automatico ] || { destino="$destino/automaticos"; nome=automatico; }
+mkdir -p "$destino" dados-painel
+exec 9>dados-painel/backup.lock; flock -n 9 || { echo "Ja tem um backup rodando."; exit 1; }
+arquivo="$destino/$nome-$(date +%F_%H-%M-%S).tar.gz"
 ligado="$(docker compose ps -q --status running minecraft)"
 ok=false
 terminar() {
   local t=0; [ "$ok" = false ] || t="$(stat -c %s "$arquivo")"
-  mkdir -p dados-painel  # o painel compara estas linhas com a pasta dos backups
+  rm -f -- "${arquivo:?}.parcial"
+  # o painel compara estas linhas com a pasta dos backups
   echo "{\"t\": $(date +%s), \"ok\": $ok, \"arquivo\": \"$(basename "$arquivo")\", \"tamanho\": $t}" >> dados-painel/backups.jsonl
   [ -z "$ligado" ] || docker compose start minecraft
 }

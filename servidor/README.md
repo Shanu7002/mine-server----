@@ -9,6 +9,7 @@ Tudo que é preciso para montar o servidor de novo em qualquer Linux com Docker.
 | `mods.txt` | Lista que o instalador usa, com o código que confere cada arquivo |
 | `MODS.md` | A mesma lista para ler, com a versão de cada mod |
 | `backup.sh` e `restaurar.sh` | Guardam e voltam o servidor inteiro |
+| `backup-automatico.sh` | Backup de todo dia às 5h, guardando os 3 últimos |
 | `guardar-config.sh` | Copia as configurações dos mods para subir aqui |
 | `painel/` | Painel de telemetria |
 | `mods/` e `painel-mod/` | Mod próprio que entrega o ping e o TPS ao painel e salva as estatísticas, e o código dele |
@@ -61,7 +62,19 @@ bash backup.sh
 bash restaurar.sh ~/backups-minecraft/ARQUIVO.tar.gz
 ```
 
-O backup desliga o jogo enquanto copia e não apaga os antigos.
+O backup desliga o jogo enquanto copia. O `backup.sh`, feito à mão, nunca é apagado.
+
+**Automático:** todo dia às 5h de Brasília, com avisos no chat 30, 15 e 5 minutos antes. Vai para `~/backups-minecraft/automaticos` e guarda só os 3 últimos dessa pasta. O mais velho só sai depois que a cópia nova foi feita e conferida. Se o Chunky estava gerando mapa, ele continua sozinho depois. Se faltar espaço no disco, o backup não é feito e nada é apagado.
+
+- Fazer um agora, sem esperar: `bash backup-automatico.sh agora`
+- Ver o que aconteceu no último: `cat dados-painel/backup-automatico.log`
+- Desligar: ponha `BACKUP_AUTOMATICO=nao` no `.env` e rode o `instalar.sh`
+
+Para guardar um automático para sempre, copie o arquivo para fora da pasta `automaticos`.
+
+## Spawn no bloco exato
+
+Fora do modo aventura, o jogo ignora a altura do `/setworldspawn` e põe a pessoa no bloco mais alto, ou seja, no teto do lobby. O mod `spawn-exato` (nosso, código em `spawn-mod`) resolve: com `/gamerule respawn_radius 0`, todo mundo nasce no bloco definido. Quem dormiu em cama continua nascendo na cama.
 
 ## Painel
 
