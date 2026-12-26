@@ -40,6 +40,18 @@ Fora do modo aventura, o jogo ignora a altura do `/setworldspawn` e põe a pesso
 
 Qualquer jogador usa, sem op. Precisa ficar 5 segundos parado e sem levar dano, e só dá para usar de novo depois de 5 minutos. Leva ao bloco do `/setworldspawn`. Para levar a outro ponto, vá até ele com op e use `/lobby marcar`. O `/lobby desmarcar` volta ao spawn.
 
+### Skins do grupo
+
+Qualquer jogador escolhe uma, sem op:
+
+```
+/skin set grupo NOME
+```
+
+![Prévia das skins](skins/previa.jpg)
+
+Nomes: `astronauta`, `capivara`, `cavaleiro`, `dedetizador`, `mago`, `minerador`, `patrulheiro` e `viking`. Quem entra sem skin ganha uma delas. Para pôr em outro jogador, com op, escreva o nick no fim. Para criar outra, ponha um PNG de 64x64 em `skins/`, sem espaço nem acento no nome, e rode o `instalar.sh`.
+
 ### Colar uma construção pronta (WorldEdit)
 
 1. Ponha o arquivo `.schem` ou `.schematic` em `config/worldedit/schematics`, dentro da pasta do servidor.

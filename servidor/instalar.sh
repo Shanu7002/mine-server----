@@ -17,6 +17,7 @@ main() {
   bash scripts/baixar-mods.sh
   bash scripts/parar-servidor.sh
   bash scripts/trocar-mods.sh
+  bash scripts/por-skins.sh
   docker compose up -d --force-recreate
   bash scripts/mostrar-endereco.sh
 }
