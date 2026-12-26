@@ -49,7 +49,7 @@ Para conferir no servidor: `ls ~/mcserver/mods`
 | Cristel Lib | [cristellib-fabric-26.3-3.1.13.jar](https://modrinth.com/mod/cl223EMc/version/rWxmPrGC) |
 | Dungeons and Taverns | [dungeons-and-taverns-6.2.0.jar](https://modrinth.com/mod/tpehi7ww/version/SeFWyzVX) |
 | Fabric Exporter (dados do painel) | [fabricexporter-26.3-1.0.23.jar](https://modrinth.com/mod/dbVXHSlv/version/oWz8OvaM) |
-| Painel do servidor (nosso: ping e estatísticas) | [painel-do-servidor-1.0.0.jar](mods/painel-do-servidor-1.0.0.jar) |
+| Painel do servidor (nosso: ping, TPS e estatísticas) | [painel-do-servidor-1.1.0.jar](mods/painel-do-servidor-1.1.0.jar) |
 | FallingTree | [FallingTree-26.3-25.jar](https://modrinth.com/mod/Fb4jn8m6/version/8f8067Sq) |
 | FerriteCore | [ferritecore-9.0.0-fabric.jar](https://modrinth.com/mod/uXXizFIs/version/d5ddUdiB) |
 | JamLib | [jamlib-fabric-2.3.3-26.3.x.jar](https://modrinth.com/mod/IYY9Siz8/version/nlVdNwtg) |
