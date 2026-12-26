@@ -1,9 +1,11 @@
 """Painel do servidor de Minecraft. So Python padrao, sem nada para instalar.
 
 Le: o Fabric Exporter (TPS, chunks, entidades), o mod painel-do-servidor (ping), a resposta do jogo, os arquivos do servidor
-(estatisticas e log), e o proprio computador. So leitura: nao manda nenhum comando ao servidor.
+(estatisticas e log), e o proprio computador. Nao manda nenhum comando ao servidor: os botoes da pagina so
+comecam e param os testes, que ficam guardados na pasta de dados do painel. Se existir o arquivo
+dados-painel/discord.txt com o link de um webhook, tambem avisa num canal do Discord (veja DISCORD.md).
 """
-import glob, json, os, re, socket, struct, threading, time, urllib.request, uuid, hashlib, zlib
+import glob, json, os, re, socket, struct, threading, time, urllib.error, urllib.request, uuid, hashlib, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SERVIDOR = os.environ.get("SERVIDOR", "minecraft")
@@ -18,7 +20,8 @@ DIA = 86400
 
 trava = threading.Lock()
 estado = {}                       # o que a pagina recebe em /api
-mem = {"hist": [], "eventos": [], "fotos": [], "log": [0, 0], "online": {}, "visto": {}}
+mem = {"hist": [], "eventos": [], "fotos": [], "log": [0, 0], "online": {}, "visto": {},
+       "fila": [], "quedas": [], "disc": {}}
 
 
 def ler(caminho, padrao=None):
@@ -308,6 +311,162 @@ def traduz(causa):
     return "morreu (" + causa + ")"
 
 
+# ---------- Discord ----------
+WEBHOOK = re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w-]+")
+ICONE = {"entrou": "🟢", "saiu": "⚪", "caiu": "🟠", "morreu": "💀", "avanco": "🏆", "ligou": "✅", "desligou": "🛑"}
+JUNTOS, ESPERA = 40, 45      # segundos: quedas do mesmo problema, e quanto esperar antes de avisar uma queda
+
+
+def link_discord():
+    """O link da acesso ao canal: fica so neste arquivo do notebook, nunca no GitHub, na pagina ou no log."""
+    m = WEBHOOK.fullmatch((ler(os.path.join(DADOS, "discord.txt")) or "").strip())
+    return m and m[0]
+
+
+def limpo(t):
+    return re.sub(r"([\\*_~`|>#\[\]@])", r"\\\1", str(t))
+
+
+def avisa(texto, quando=None):
+    if link_discord():
+        mem["fila"] = (mem["fila"] + [[int(quando or time.time()), texto]])[-60:]
+
+
+def evento(tipo, nome, texto, quando=None):
+    mem["eventos"].append({"t": int(quando or time.time()), "tipo": tipo, "nome": nome, "texto": texto})
+
+
+def evento_discord(tipo, nome, texto, quando):
+    d, antes = mem["disc"], mem["disc"].get("estado")
+    if tipo == "ligou":
+        d["estado"] = "on"
+        texto = "Servidor ligado de novo, depois de cair sem aviso" if antes in ("on", "caiu") else texto
+    elif tipo == "desligou":
+        d["estado"], d["parou"] = "parado", int(quando)
+    elif tipo in ("saiu", "caiu") and 0 <= quando - d.get("parou", 0) < 60:
+        return          # o servidor foi desligado, e o aviso disso basta
+    if quando < time.time() - 600:
+        return          # linha antiga do log, lida quando o painel abre
+    if tipo == "caiu":
+        # Segura um pouco: se todos cairem juntos, vira um aviso so.
+        mem["quedas"].append([int(quando), nome])
+        juntos = sorted({n for t, n in mem["quedas"] if quando - t <= JUNTOS})
+        if len(juntos) >= 2 and not mem["online"]:
+            mem["quedas"] = []
+            evento("caiu", None, "Todo mundo caiu ao mesmo tempo", quando)
+            avisa(f"🚨 **Todo mundo caiu ao mesmo tempo** ({limpo(', '.join(juntos))}). O Minecraft continua ligado, "
+                  "então deve ser a internet do servidor ou o Tailscale.", quando)
+        return
+    avisa(f"{ICONE[tipo]} " + (f"**{limpo(nome)}** {limpo(texto)}" if nome else f"**{limpo(texto)}**"), quando)
+
+
+def vigia(agora, j, mod, copia):
+    """Problemas que nao aparecem no log. Um aviso quando comeca e, no TPS, um quando passa."""
+    d = mem["disc"]
+    if j["ligado"]:
+        d["falhas"] = 0
+        if d.get("estado") == "caiu":
+            evento("ligou", None, "Servidor voltou a responder")
+            avisa("✅ **O servidor voltou a responder**")
+        if d.get("estado") in (None, "caiu"):
+            d["estado"] = "on"
+    elif d.get("estado") == "on":
+        d["falhas"] = d.get("falhas", 0) + 1
+        if d["falhas"] >= 6:     # uns 30 segundos sem resposta, e ninguem mandou desligar
+            d["estado"], mem["quedas"] = "caiu", []
+            evento("desligou", None, "Servidor parou de responder sem aviso")
+            avisa("🚨 **O servidor caiu ou travou sem aviso**")
+    for q in [q for q in mem["quedas"] if agora - q[0] >= ESPERA]:
+        mem["quedas"].remove(q)
+        avisa(f"{ICONE['caiu']} **{limpo(q[1])}** perdeu a conexão", q[0])
+    tps = mod.get("tps", j.get("tps") if j.get("jogando") else None)
+    ruim, bom = tps is not None and tps < 15, tps is not None and tps >= 18
+    d["lento"] = (d.get("lento") or agora) if ruim else None
+    d["liso"] = (d.get("liso") or agora) if bom or not j["ligado"] else None
+    if d["lento"] and agora - d["lento"] >= 60 and not d.get("travando") and agora - d.get("alerta", 0) >= 1800:
+        d["travando"] = d["alerta"] = agora
+        avisa(f"⚠️ **O servidor está travando**: TPS em {numero(tps)}, e o normal é 20.")
+    if d.get("travando") and d["liso"] and agora - d["liso"] >= 60:
+        if j["ligado"]:
+            avisa("✅ O servidor voltou ao normal.")
+        d["travando"] = None
+    if copia and not copia["ok"] and copia["t"] != d.get("backup"):
+        d["backup"] = copia["t"]
+        if copia["t"] > agora - DIA:
+            avisa("⚠️ **O backup falhou.** O mundo continua como estava, mas sem cópia nova.", copia["t"])
+
+
+def numero(v, casas=1):
+    return "sem medida" if v is None else f"{round(v, casas):g}".replace(".", ",")
+
+
+def duracao(s):
+    h, m = int(s) // 3600, int(s) % 3600 // 60
+    return f"{h}h {m:02d}" if h else f"{m} min" if m else f"{int(s)} s"
+
+
+def aviso_teste(t):
+    quem = limpo(t["alvo"] or "todo mundo")
+    if not t["fim"]:
+        tempo = "por " + duracao(t["ate"] - t["ini"]) if t["ate"] else "sem hora para acabar"
+        return avisa(f"🧪 Teste **{limpo(t['nome'])}** começou, {tempo}, medindo {quem}.")
+    s, pings = t["soma"], list(t["ping"].values())
+    m = {k: v[1] / v[0] for k, v in s.items()}
+    linhas = [f"🧪 Teste **{limpo(t['nome'])}** terminou, depois de {duracao(t['fim'] - t['ini'])}.",
+              f"TPS médio {numero(m.get('tps'))}, mínimo {numero(s['tps'][2] if 'tps' in s else None)}",
+              f"Pior tick {numero(s['pior'][3] if 'pior' in s else None)} ms, média {numero(m.get('tick'))} ms"]
+    if pings:
+        linhas.append(f"Ping médio {numero(sum(p[1] for p in pings) / sum(p[0] for p in pings), 0)} ms, "
+                      f"pior {max(p[3] for p in pings)} ms")
+    avisa("\n".join(linhas))
+
+
+def enviar(link, texto):
+    corpo = json.dumps({"content": texto[:1990], "allowed_mentions": {"parse": []}}).encode()
+    pedido = urllib.request.Request(link, corpo, {"Content-Type": "application/json",
+                                    "User-Agent": "DiscordBot (https://github.com/Shanu7002/mine-server----, 1.0)"})
+    with urllib.request.urlopen(pedido, timeout=10):
+        pass
+
+
+def laco_discord():
+    pausa = 3
+    while True:
+        time.sleep(pausa)
+        pausa = 3
+        try:
+            link = link_discord()
+            with trava:
+                marca = link and hashlib.sha256(link.encode()).hexdigest()[:12]
+                if marca != mem["disc"].get("canal"):
+                    mem["disc"]["canal"], mem["fila"] = marca, []
+                    avisa("👋 **O painel do servidor vai avisar por aqui.**")
+                agora = time.time()
+                mem["fila"] = [a for a in mem["fila"] if a[0] > agora - DIA / 4]
+                lote, tam = [], 0
+                for a in mem["fila"][:15]:
+                    linha = (time.strftime("(às %H:%M) ", time.localtime(a[0])) if agora - a[0] > 120 else "") + a[1]
+                    if lote and tam + len(linha) > 1800:
+                        break
+                    lote.append((a, linha))
+                    tam += len(linha) + 1
+            if not link or not lote:
+                continue
+            enviar(link, "\n".join(x[1] for x in lote))
+            with trava:
+                enviados = [x[0] for x in lote]
+                mem["fila"] = [a for a in mem["fila"] if not any(a is e for e in enviados)]
+        except urllib.error.HTTPError as e:
+            pausa = 600 if e.code in (401, 403, 404) else 30
+            print("O Discord recusou o aviso, codigo", e.code)
+        except (OSError, ValueError) as e:      # sem internet: a fila espera e vai depois
+            pausa = 30
+            print("Sem contato com o Discord:", type(e).__name__)
+        except Exception as e:
+            pausa = 60
+            print("Erro no aviso do Discord:", type(e).__name__)
+
+
 def ler_log():
     arq = os.path.join(MUNDO, "logs", "latest.log")
     try:
@@ -333,7 +492,8 @@ def ler_log():
         t = r[4].strip()
 
         def anota(tipo, nome, texto):
-            mem["eventos"].append({"t": int(quando), "tipo": tipo, "nome": nome, "texto": texto})
+            evento(tipo, nome, texto, quando)
+            evento_discord(tipo, nome, texto, quando)
         m = ENDERECO.match(t)
         if m:
             mem["online"][m[1]] = {"desde": int(quando)}
@@ -371,11 +531,130 @@ def ler_log():
 
 
 def dentro():
-    """Quem esta no servidor e o ping que o jogo mede, gravados pelo mod painel-do-servidor."""
+    """O que o mod painel-do-servidor grava: quem esta no servidor, o ping e o ritmo dos ultimos 5 segundos."""
     d = ler_json(os.path.join(MUNDO, "painel-jogadores.json"), {})
     if isinstance(d, dict) and abs(time.time() - d.get("t", 0)) < 30 and isinstance(d.get("jogadores"), dict):
-        return d["jogadores"]
-    return None
+        return d
+    return {}
+
+
+# ---------- testes ----------
+# Um teste guarda so o trecho entre comecar e parar. O resto do painel nao depende dele.
+testes = {"atual": None, "feitos": []}
+MEDIDAS = ["tps", "tick", "pior", "chunks", "entidades", "cpu", "mem", "jogando"]
+MAX_PONTOS, MAX_TESTES = 720, 30
+
+
+def salvar_testes():
+    destino = os.path.join(DADOS, "testes.json")
+    try:
+        with open(destino + ".novo", "w", encoding="utf-8") as f:
+            json.dump(testes, f)
+        os.replace(destino + ".novo", destino)
+    except OSError as e:
+        print("Nao consegui salvar os testes:", e)
+
+
+def comecar_teste(p):
+    if testes["atual"]:
+        return "Já tem um teste rodando."
+    if not estado:
+        return "O painel ainda está abrindo. Tente de novo em alguns segundos."
+    if not estado["jogo"]["ligado"]:
+        return "O servidor está fora do ar."
+    minutos, alvo = p.get("minutos"), p.get("alvo") or None
+    if minutos is not None and (type(minutos) not in (int, float) or not 1 <= minutos <= 1440):
+        return "O tempo vai de 1 a 1.440 minutos."
+    if alvo is not None and alvo not in {j["nome"] for j in estado["jogadores"]}:
+        return "Não achei esse jogador."
+    agora = int(time.time())
+    n = max([t["id"] for t in testes["feitos"]] + [0]) + 1
+    testes["atual"] = {"id": n, "nome": str(p.get("nome") or "").strip()[:40] or f"Teste {n}", "alvo": alvo,
+                       "ini": agora, "ate": agora + int(minutos * 60) if minutos else None, "fim": None, "fora": 0,
+                       "soma": {}, "ping": {}, "antes": ciclo.total, "jog": {}, "passo": 1, "n": 0, "pontos": []}
+    aviso_teste(testes["atual"])
+    salvar_testes()
+
+
+def soma(d, chave, v):
+    if v is not None:
+        a = d.setdefault(chave, [0, 0, v, v])   # quantos, total, menor, maior
+        a[:] = [a[0] + 1, a[1] + v, min(a[2], v), max(a[3], v)]
+
+
+def junta(a, b):
+    """Dois pontos viram um: media das medidas, e o maior valor no pior tick e no ping."""
+    def f(i, x, y):
+        v = [k for k in (x, y) if k is not None]
+        return None if not v else max(v) if i in (3, 9) else round(sum(v) / len(v), 2)
+    return [b[0]] + [f(i, a[i], b[i]) for i in range(1, 10)]
+
+
+def diferenca(antes, total, alvo):
+    jog = {}
+    for nome, s in total.items():
+        velho = antes.get(nome, {})
+        if s["tempo"] < velho.get("tempo", 0):   # o mundo foi trocado
+            velho = {}
+        d = {k: max(0, v - velho.get(k, 0)) for k, v in s.items()}
+        if nome == alvo or (alvo is None and any(d.values())):
+            jog[nome] = d
+    return jog
+
+
+def medir_teste(agora, j, pc, mod):
+    t = testes["atual"]
+    if not t:
+        return
+    pausado = j["ligado"] and not j.get("jogando") and "tps" not in mod
+    v = {"tps": mod.get("tps"), "tick": mod.get("tick"), "pior": mod.get("pior"),
+         "chunks": sum(j["chunks"].values()) if j.get("chunks") else None,
+         "entidades": sum(j["entidades"].values()) if j.get("entidades") else None,
+         "cpu": pc.get("cpu"), "mem": j.get("mem") and round(j["mem"] / 2**30, 2), "jogando": j.get("jogando")}
+    if "tps" not in mod and not pausado:   # sem o mod novo, vale a media de 1 minuto do Fabric Exporter
+        v["tps"], v["tick"], v["pior"] = j.get("tps") and min(20, j["tps"]), j.get("tick"), j.get("tick_max")
+    if not j["ligado"]:
+        t["fora"] += 5
+        v = dict.fromkeys(v) | {"cpu": v["cpu"]}
+    for k in MEDIDAS:
+        soma(t["soma"], k, v[k])
+    pings = {n: p for n, p in (mod.get("jogadores") or {}).items() if p and t["alvo"] in (None, n)} if j["ligado"] else {}
+    for n, p in pings.items():
+        soma(t["ping"], n, p)
+    ponto = [agora] + [v[k] for k in MEDIDAS] + [max(pings.values(), default=None)]
+    # Um teste longo guarda pontos mais espacados, para a pagina continuar leve.
+    if t["n"] % t["passo"]:
+        t["pontos"][-1] = junta(t["pontos"][-1], ponto)
+    else:
+        t["pontos"].append(ponto)
+    t["n"] += 1
+    if len(t["pontos"]) >= MAX_PONTOS and t["n"] % t["passo"] == 0:
+        p = t["pontos"]
+        t["pontos"] = [junta(p[i], p[i + 1]) for i in range(0, len(p) - 1, 2)]
+        t["passo"] *= 2
+        t["n"] = 0
+    t["jog"] = diferenca(t["antes"], ciclo.total, t["alvo"])
+    if t["ate"] and agora >= t["ate"]:
+        parar_teste(t["ate"])
+
+
+def parar_teste(fim=None):
+    t = testes["atual"]
+    if not t:
+        return "Não tem teste rodando."
+    t["fim"] = int(fim or time.time())
+    t.pop("antes")
+    testes["feitos"] = ([t] + testes["feitos"])[:MAX_TESTES]
+    testes["atual"] = None
+    aviso_teste(t)
+    salvar_testes()
+
+
+def testes_pagina():
+    def limpa(t, *fora):
+        return {k: v for k, v in t.items() if k not in ("antes", "n", "passo") + fora}
+    a = testes["atual"]
+    return {"atual": a and limpa(a), "feitos": [limpa(t, "pontos") for t in testes["feitos"]]}
 
 
 # ---------- mapa explorado ----------
@@ -460,7 +739,8 @@ def ciclo(cont):
     j, pc = ler_jogo(), ler_pc()
     with trava:
         ler_log()
-        pings = dentro() if j["ligado"] else {}
+        mod = dentro() if j["ligado"] else {}
+        pings = mod.get("jogadores")
         if not j["ligado"] or j.get("jogando") == 0:
             mem["online"].clear()
         for nome in pings or {}:
@@ -478,6 +758,17 @@ def ciclo(cont):
                                 j.get("mem") and round(j["mem"] / 2**30, 2)])
             mem["hist"] = [h for h in mem["hist"] if h[0] > agora - DIA]
             salvar()
+            if testes["atual"]:
+                salvar_testes()
+        copia = backups()
+        try:
+            vigia(agora, j, mod, copia)
+        except Exception as e:
+            print("Erro na vigia:", repr(e))
+        try:
+            medir_teste(agora, j, pc, mod)
+        except Exception as e:   # um erro no teste nao pode parar o resto do painel
+            print("Erro no teste:", repr(e))
         dia = de_24h(ciclo.total)
         jogadores = []
         for nome in sorted(set(ciclo.total) | set(mem["online"]) | set(mem["visto"])):
@@ -490,7 +781,7 @@ def ciclo(cont):
         novo = {"agora": agora, "jogo": j, "pc": pc, "mundo": ciclo.mundo, "jogadores": jogadores,
                 "eventos": mem["eventos"][::-1][:60], "hist": mem["hist"],
                 "desde_foto": mem["fotos"][0]["t"] if mem["fotos"] else None,
-                "backup": backups()}
+                "backup": copia, "teste": testes_pagina()}
         estado.clear()
         estado.update(novo)
 
@@ -532,13 +823,43 @@ class Pagina(BaseHTTPRequestHandler):
         elif caminho == "/api/mapa":
             corpo = json.dumps(mapa_pagina()).encode()
             tipo = "application/json"
+        elif caminho.startswith("/api/teste/"):
+            with trava:
+                t = next((t for t in testes["feitos"] if str(t["id"]) == caminho[11:]), None)
+                corpo = json.dumps(t).encode()
+            tipo = "application/json"
         elif caminho == "/":
             corpo = (ler(os.path.join(AQUI, "index.html")) or "").encode()
             tipo = "text/html; charset=utf-8"
         else:
             self.send_error(404)
             return
-        self.send_response(200)
+        self.manda(200, tipo, corpo)
+
+    def do_POST(self):
+        """Comecar e parar teste. So aceita pedido feito pela propria pagina do painel."""
+        origem = self.headers.get("Origin", "")
+        tam = self.headers.get("Content-Length", "")
+        if (self.path != "/api/teste" or origem.split("://")[-1] != self.headers.get("Host")
+                or self.headers.get("Content-Type") != "application/json" or not tam.isdigit() or int(tam) > 2000):
+            self.close_connection = True
+            self.send_error(403)
+            return
+        try:
+            p = json.loads(self.rfile.read(int(tam)))
+            acao = p["acao"]
+        except (ValueError, KeyError, TypeError):
+            self.send_error(400)
+            return
+        with trava:
+            erro = comecar_teste(p) if acao == "comecar" else parar_teste() if acao == "parar" else "Pedido desconhecido."
+            if estado:
+                estado["teste"] = testes_pagina()
+            corpo = json.dumps({"erro": erro, "teste": testes_pagina()}).encode()
+        self.manda(200, "application/json", corpo)
+
+    def manda(self, codigo, tipo, corpo):
+        self.send_response(codigo)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(corpo)))
         self.send_header("Cache-Control", "no-store")
@@ -549,7 +870,8 @@ class Pagina(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     mem.update(ler_json(os.path.join(DADOS, "painel.json"), {}))
-    for f in (laco, laco_mundo, laco_mapa):
+    testes.update(ler_json(os.path.join(DADOS, "testes.json"), {}))
+    for f in (laco, laco_mundo, laco_mapa, laco_discord):
         threading.Thread(target=f, daemon=True).start()
     print("Painel no ar na porta", PORTA)
     ThreadingHTTPServer(("", PORTA), Pagina).serve_forever()
