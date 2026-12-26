@@ -33,8 +33,9 @@ import net.minecraft.world.BossEvent.BossBarOverlay;
 import net.minecraft.world.level.Level;
 
 /**
- * A piada das formigas no PC do Quinco. Uma vez por segundo, a temperatura inventada do PC dele sobe
- * com o que ele faz no jogo, e quanto mais quente, mais formiga morre. Nao mexe em nada do jogo em si.
+ * A piada das formigas no PC do Quinco: quanto mais quente o PC, mais formiga morre. Se ele aceitou a
+ * telemetria (mod pc-do-jogador), a temperatura e a de verdade. Senao e inventada e sobe com o que ele
+ * faz no jogo. Nao mexe em nada do jogo em si.
  * Vale para o nick dele e para quem tiver a etiqueta: /tag NICK add formiga
  */
 public final class Formigas implements ModInitializer {
@@ -130,6 +131,8 @@ public final class Formigas implements ModInitializer {
         pc.z = j.getZ();
         pc.segundos++;
 
+        double real = real(j.getUUID());
+        boolean deVerdade = real > 0;
         double calor = 0;
         if (dx * dx + dy * dy + dz * dz > 4) calor += 0.18;
         if (j.isSprinting()) calor += 0.06;
@@ -138,9 +141,10 @@ public final class Formigas implements ModInitializer {
         if (j.isInLava()) calor += 6;
         else if (j.isOnFire()) calor += 3;
         if (j.isInWaterOrRain()) calor -= 0.4;
-        pc.temp = Math.max(30, pc.temp + calor - 0.004 * (pc.temp - FRIO));
+        if (deVerdade) pc.temp += (real - pc.temp) * 0.3;
+        else pc.temp = Math.max(30, Math.min(100, pc.temp) + calor - 0.004 * (pc.temp - FRIO));
 
-        if (pc.segundos % 60 == 0 && SORTE.nextInt(20) == 0) {
+        if (!deVerdade && pc.segundos % 60 == 0 && SORTE.nextInt(20) == 0) {
             pc.temp += 12;
             j.sendOverlayMessage(Component.literal(SUSTOS[SORTE.nextInt(SUSTOS.length)] + " +12 °C").withStyle(ChatFormatting.RED));
         }
@@ -152,15 +156,18 @@ public final class Formigas implements ModInitializer {
         pc.resto -= novas;
         pc.mortas += novas;
         if (novas > 0) j.level().sendParticles(ParticleTypes.SMOKE, j.getX(), j.getY() + 1, j.getZ(), 4, 0.3, 0.4, 0.3, 0.01);
-        if (pc.temp >= 100) superaqueceu(s, j, pc);
+        // Um PC de verdade pode ficar horas a 90 graus: ai conta uma vez a cada 10 minutos.
+        if (deVerdade ? pc.temp >= 90 && System.currentTimeMillis() - pc.avisou >= 600_000 : pc.temp >= 100) {
+            superaqueceu(s, j, pc, deVerdade);
+        }
         for (int i = 0; i < MARCOS.length; i++) {
             if (antes < MARCOS[i] && pc.mortas >= MARCOS[i]) {
                 falar(s, nome(j) + " passou de " + formigas(MARCOS[i]) + " e virou " + TITULOS[i] + "!", ChatFormatting.GREEN);
             }
         }
 
-        pc.barra.setName(Component.literal(String.format(Locale.ROOT, "PC do %s: %.0f °C  |  %s  |  %s",
-                nome(j), pc.temp, formigas(pc.mortas), cargo(pc.mortas))));
+        pc.barra.setName(Component.literal(String.format(Locale.ROOT, "PC do %s: %.0f °C%s  |  %s  |  %s",
+                nome(j), pc.temp, deVerdade ? " de verdade" : "", formigas(pc.mortas), cargo(pc.mortas))));
         pc.barra.setProgress((float) Math.max(0, Math.min(1, (pc.temp - 30) / 70)));
         pc.barra.setColor(pc.temp >= 80 ? BossBarColor.RED : pc.temp >= 60 ? BossBarColor.YELLOW : BossBarColor.GREEN);
         // So ele e quem esta por perto veem a barra.
@@ -174,11 +181,12 @@ public final class Formigas implements ModInitializer {
         if (pc.segundos % 30 == 0) gravar(j.getUUID(), pc);
     }
 
-    private static void superaqueceu(MinecraftServer s, ServerPlayer j, Pc pc) {
+    private static void superaqueceu(MinecraftServer s, ServerPlayer j, Pc pc, boolean deVerdade) {
         long cozidas = 30 + SORTE.nextInt(71);
         pc.mortas += cozidas;
         pc.travadas++;
-        pc.temp = 60;
+        double pico = pc.temp;
+        if (!deVerdade) pc.temp = 60;
         j.level().sendParticles(ParticleTypes.LARGE_SMOKE, j.getX(), j.getY() + 1, j.getZ(), 60, 0.5, 0.8, 0.5, 0.03);
         j.level().playSound(null, j.getX(), j.getY(), j.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1, 0.8f);
         titulo(j, "SUPERAQUECEU", formigas(cozidas) + " de uma vez", ChatFormatting.RED);
@@ -186,9 +194,16 @@ public final class Formigas implements ModInitializer {
         long agora = System.currentTimeMillis();
         if (agora - pc.avisou >= 600_000) {
             pc.avisou = agora;
-            falar(s, "O PC do " + nome(j) + " bateu 100 °C: " + formigas(cozidas) + " de uma vez.", ChatFormatting.RED);
+            falar(s, "O PC do " + nome(j) + " bateu " + Math.round(pico) + " °C" + (deVerdade ? " de verdade" : "") + ": " + formigas(cozidas) + " de uma vez.", ChatFormatting.RED);
         }
         gravar(j.getUUID(), pc);
+    }
+
+    /** Temperatura medida no PC dele nos ultimos 20 segundos, ou -1. */
+    private static double real(UUID id) {
+        if (FabricLoader.getInstance().getObjectShare().get("pc-do-jogador:temperaturas") instanceof Map<?, ?> m
+                && m.get(id) instanceof long[] v && System.currentTimeMillis() - v[1] < 20_000) return v[0];
+        return -1;
     }
 
     private static String cargo(long mortas) {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "formigas",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Formigas",
   "description": "Barra com a temperatura do PC do Quinco e quantas formigas ele ja cozinhou.",
   "environment": "server",
