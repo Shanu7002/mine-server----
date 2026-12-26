@@ -65,6 +65,25 @@ try {
         $novos += [pscustomobject]@{ Nome = $nome; Origem = $baixado; Padrao = $mod.arquivo }
     }
 
+    # Telemetria do PC: só entra para quem disser que sim. Não responder conta como não.
+    $telemetria = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot "telemetria") -Filter "*.jar" -File -ErrorAction SilentlyContinue)[0]
+    if ($telemetria) {
+        $tinha = Test-Path -Path (Join-Path $destino "pc-do-jogador-*.jar")
+        Write-Host "`nTELEMETRIA DO PC (opcional)" -ForegroundColor Cyan
+        Write-Host "Enquanto você joga neste servidor, o jogo manda para o painel dos seus amigos:"
+        Write-Host "  temperatura, uso do processador, da placa de vídeo e da memória, FPS e modelo do processador."
+        Write-Host "Só com o jogo aberto e só neste servidor. Não vê arquivos, programas, senhas nem o que você faz no PC."
+        Write-Host "Para desligar, rode este comando de novo e responda N."
+        $padrao = if ($tinha) { "já está ligada; Enter mantém" } else { "Enter = não" }
+        $resposta = ""
+        try { $resposta = "$(Read-Host "Ligar? S ou N ($padrao)")".Trim() } catch { }
+        if ($resposta -match '^(s|sim|y|yes)$' -or ($resposta -eq "" -and $tinha)) {
+            $novos += [pscustomobject]@{ Nome = $telemetria.Name; Origem = $telemetria.FullName; Padrao = "pc-do-jogador-*.jar" }
+            Write-Host "Telemetria: ligada.`n"
+        }
+        else { Write-Host "Telemetria: desligada.`n" }
+    }
+
     # Outros .jar do repositório que não estão em mods.json.
     foreach ($jar in $locais) {
         if (@($novos | Where-Object { $_.Nome -eq $jar.Name }).Count -eq 0) {
@@ -91,7 +110,7 @@ try {
         New-Item -ItemType Directory -Path $antigos -Force | Out-Null
         Move-Item -LiteralPath $velho.FullName -Destination $antigos
         if (@($novos | Where-Object { $velho.Name -like $_.Padrao }).Count -gt 0) { $trocados += $velho.Name }
-        else { $deFora += $velho.Name }
+        elseif ($velho.Name -notlike "pc-do-jogador-*.jar") { $deFora += $velho.Name }
     }
     $instalados = 0
     foreach ($novo in $novos) {

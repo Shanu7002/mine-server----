@@ -11,6 +11,12 @@ irm https://raw.githubusercontent.com/Shanu7002/mine-server----/main/baixar.ps1 
 
 Para atualizar, rode o mesmo comando de novo.
 
+## Telemetria do PC (opcional)
+
+O instalador pergunta se você quer ligar. Se responder S, enquanto você joga neste servidor o painel mostra aos seus amigos: temperatura, uso do processador, da placa de vídeo e da memória, FPS e modelo do processador. Não vê arquivos, programas, senhas nem o que você faz fora do jogo, e não funciona em outros servidores.
+
+Para desligar, rode o comando de novo e responda N.
+
 ## O que ele faz com a pasta de mods
 
 - **Mod igual ao do servidor:** não mexe.
