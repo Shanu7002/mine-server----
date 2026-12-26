@@ -57,4 +57,5 @@ e435cf1501109af058353feaab6f9aeded047261  wanderingtradermayleave-26.3.0-2.1.jar
 452e7c5cf7686986edfb3339e5439ac971908080  skinrestorer-2.11.1+26.3-fabric.jar  ghrZDhGW/uPYFkQMi
 a7913711d6d0f9845e912f3978be6119de89c1e9  yawp-26.3-fabric-0.6.4-beta2.jar  py6EMmAJ/qt22ACwj
 6bee37d46a08ab068fa4685d02cff5ff485c0490  painel-do-servidor-1.1.0.jar  servidor
-1a75148721a5b4290da4dd07eab2608aead07f1e  formigas-1.0.0.jar  servidor
+b7d003ca1e44765ab72c647476b520967cd6c117  formigas-1.1.0.jar  servidor
+bc144c0477ad66138c4a98bf20e775754348f4be  pc-do-jogador-1.0.0.jar  servidor

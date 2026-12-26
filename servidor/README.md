@@ -77,7 +77,7 @@ Entrada, saída, morte, conquista, servidor ligado ou caído, e o resumo dos tes
 
 ## Formigas
 
-Barra no topo da tela com a temperatura do PC do Quinco e quantas formigas ele já cozinhou. Aparece para ele e para quem estiver a até 16 blocos. A temperatura é de brincadeira: sobe quando ele anda, corre, bate, vai ao Nether, pega fogo ou cai na lava, e desce parado, na água ou na chuva. Não muda nada no jogo.
+Barra no topo da tela com a temperatura do PC do Quinco e quantas formigas ele já cozinhou. Aparece para ele e para quem estiver a até 16 blocos. Se ele aceitou a telemetria do PC, a temperatura é a de verdade. Senão, é de brincadeira: sobe quando ele anda, corre, bate, vai ao Nether, pega fogo ou cai na lava, e desce parado, na água ou na chuva. Não muda nada no jogo.
 
 O mod reconhece o nick dele sozinho. Se não reconhecer, ou para pôr em outra pessoa:
 
@@ -87,3 +87,13 @@ O mod reconhece o nick dele sozinho. Se não reconhecer, ou para pôr em outra p
 ```
 
 A contagem fica em `formigas.properties`, na pasta do servidor. Código em `formigas-mod`.
+
+## Telemetria dos PCs
+
+Opcional. O instalador dos jogadores pergunta a cada um, e só entra para quem responder S. O painel mostra, no cartão de quem está jogando: FPS, temperatura, uso do processador, da placa de vídeo e da memória, e o modelo do processador.
+
+- Só mede com o jogo aberto e dentro deste servidor. Vai pela própria conexão do jogo.
+- Sem ser administrador, muitos PCs com Windows não mostram a temperatura do processador. A da placa de vídeo só aparece em NVIDIA.
+- Guarda só a última medida, em `painel-pcs.json`, na pasta do servidor. Não há histórico.
+
+Código em `pc-mod`.
