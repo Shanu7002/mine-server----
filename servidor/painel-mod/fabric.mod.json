@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "painel_do_servidor",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Painel do servidor",
-  "description": "Entrega ao painel o ping de cada jogador e salva as estatisticas a cada 10 segundos.",
+  "description": "Entrega ao painel o ping de cada jogador e o TPS de cada 5 segundos, e salva as estatisticas a cada 10 segundos.",
   "environment": "server",
   "entrypoints": { "main": ["minhaserver.Painel"] },
   "depends": { "minecraft": "~26.3", "java": ">=21" }
