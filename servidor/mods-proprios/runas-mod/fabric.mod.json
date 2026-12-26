@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "botao-de-runas",
+  "version": "1.0.0",
+  "name": "Botão de runas",
+  "description": "Um botão no inventário que abre o espaço de runas do servidor.",
+  "environment": "client",
+  "entrypoints": { "client": ["minhaserver.runas.Botao"] },
+  "depends": { "minecraft": "~26.3", "fabric-screen-api-v1": "*", "fabric-resource-loader-v1": "*" }
+}
