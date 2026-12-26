@@ -4,9 +4,9 @@ Os comandos do dia a dia estão no [início](../readme.md#cuidar-do-servidor). O
 
 O `instalar.sh` e o `backup-automatico.sh` só chamam, em ordem, os passos da pasta `scripts/`. Para mudar um passo, mexa só no arquivo dele.
 
-Na primeira vez ele pergunta a pasta do servidor e guarda a resposta em `.env`. O `.env` e o `dados-painel/` (dados do painel, link do Discord e registro dos backups) ficam só no notebook.
+Na primeira vez ele pergunta a pasta do servidor e guarda a resposta em `.env`. Pastas soltas no `~` vão para `~/mine`. O `.env` e o `dados-painel/` (dados do painel, link do Discord e registro dos backups) ficam só no notebook.
 
-**Se já existe um servidor de antes:** confira se o `docker-compose.yml` tem tudo que o container atual usa (`docker inspect NOME`). O instalador para o antigo, sem apagar, e sobe o novo com a mesma pasta e o mesmo mundo. Para voltar: `docker compose down` nesta pasta e `docker start NOME`.
+**Se já existe um servidor de antes:** confira se o `docker-compose.yml` tem tudo que o container atual usa (`docker inspect NOME`). O instalador para o antigo, sem apagar, e sobe o novo com a mesma pasta e o mesmo mundo. Para voltar: `docker compose down` nesta pasta, devolva a pasta do servidor para onde estava, se ela foi para `~/mine`, e `docker start NOME`.
 
 ## Mods
 
@@ -22,7 +22,7 @@ O `guardar-config.sh` copia as configurações dos mods para subir aqui.
 
 ## Backup
 
-Ficam no notebook, em `~/backups-minecraft`. O jogo desliga enquanto copia. Os feitos à mão nunca são apagados.
+Ficam no notebook, em `~/mine/backups-minecraft`. O jogo desliga enquanto copia. Os feitos à mão nunca são apagados.
 
 **Automático:** todo dia às 5h de Brasília, com avisos no chat 30, 15 e 5 minutos antes. Vai para a subpasta `automaticos`, que guarda só os 3 últimos. O mais velho só sai depois que a cópia nova foi conferida. Se faltar espaço no disco, o backup não é feito e nada é apagado. Para guardar um para sempre, copie para fora dessa pasta.
 

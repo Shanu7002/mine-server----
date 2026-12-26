@@ -8,10 +8,10 @@ O painel manda mensagens num canal por um **webhook**, um link que só serve par
 2. No notebook, rode o comando abaixo, cole o link e aperte Enter:
 
 ```
-read -rp "Link do webhook: " L && (umask 077; echo "$L" > ~/mine-server/servidor/dados-painel/discord.txt)
+read -rp "Link do webhook: " L && (umask 077; echo "$L" > ~/mine/mine-server/servidor/dados-painel/discord.txt)
 ```
 
-Em alguns segundos o canal recebe "O painel do servidor vai avisar por aqui". Para desligar: `rm ~/mine-server/servidor/dados-painel/discord.txt`
+Em alguns segundos o canal recebe "O painel do servidor vai avisar por aqui". Para desligar: `rm ~/mine/mine-server/servidor/dados-painel/discord.txt`
 
 **Nunca ponha esse link no GitHub.** O repositório é público, e quem tem o link consegue escrever no canal. Se vazar, apague o webhook no Discord e crie outro.
 
@@ -36,4 +36,4 @@ Se o notebook ficar sem internet, os avisos esperam até 6 horas e chegam com o 
 
 ## Mudar um aviso
 
-Os textos estão em `avisos.py`, que o painel carrega. Depois de mudar, no notebook: `git -C ~/mine-server pull && docker restart painel`
+Os textos estão em `avisos.py`, que o painel carrega. Depois de mudar, no notebook: `git -C ~/mine/mine-server pull && docker restart painel`

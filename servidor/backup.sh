@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Guarda o servidor inteiro (mundo, mods e config) em ~/backups-minecraft. Desliga o jogo enquanto copia.
+# Guarda o servidor inteiro (mundo, mods e config) em ~/mine/backups-minecraft. Desliga o jogo enquanto copia.
 # Nunca apaga nada: de vez em quando, veja quanto espaco os backups ocupam.
 # O backup-automatico.sh chama este com "automatico", e ai a copia vai para a subpasta automaticos.
 set -euo pipefail
 cd "$(dirname "$0")"; . ./.env
-destino="${BACKUPS:-$HOME/backups-minecraft}"; nome=minecraft
+destino="${BACKUPS:-$HOME/mine/backups-minecraft}"; nome=minecraft
 [ "${1:-}" != automatico ] || { destino="$destino/automaticos"; nome=automatico; }
 mkdir -p "$destino" dados-painel
 exec 9>dados-painel/backup.lock; flock -n 9 || { echo "Ja tem um backup rodando."; exit 1; }

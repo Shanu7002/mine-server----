@@ -23,7 +23,9 @@ Para atualizar, rode o mesmo comando.
 
 ## Cuidar do servidor
 
-No notebook. Montar ou atualizar tudo:
+No notebook, tudo fica em `~/mine`: `mine-server` (este repositório), `mcserver` (mundo, mods e config) e `backups-minecraft`.
+
+Montar ou atualizar tudo:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/Shanu7002/mine-server----/main/servidor/instalar.sh | bash
@@ -34,5 +36,5 @@ curl -fsSL https://raw.githubusercontent.com/Shanu7002/mine-server----/main/serv
 | Reiniciar o Minecraft | `docker restart minecraft` |
 | Reiniciar o painel e os avisos | `docker restart painel` |
 | Ver o log do servidor | `docker logs -f minecraft` |
-| Fazer um backup | `bash ~/mine-server/servidor/backup.sh` |
-| Voltar um backup | `bash ~/mine-server/servidor/restaurar.sh ~/backups-minecraft/ARQUIVO.tar.gz` |
+| Fazer um backup | `bash ~/mine/mine-server/servidor/backup.sh` |
+| Voltar um backup | `bash ~/mine/mine-server/servidor/restaurar.sh ~/mine/backups-minecraft/ARQUIVO.tar.gz` |

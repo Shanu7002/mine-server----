@@ -10,8 +10,10 @@ perguntar() { # pergunta, resposta padrao. Le do teclado mesmo quando o script v
 }
 
 criar_env() {
-  local pasta online
-  pasta="$(perguntar "Pasta do servidor (mundo, mods e config)" "$HOME/mcserver")"
+  local pasta online padrao="$HOME/mine/mcserver"
+  # Servidor de antes, solto no ~: usa ele. O mudar-pasta.sh leva para ~/mine.
+  if [ -d "$HOME/mcserver" ] && [ ! -e "$padrao" ]; then padrao="$HOME/mcserver"; fi
+  pasta="$(perguntar "Pasta do servidor (mundo, mods e config)" "$padrao")"
   pasta="${pasta/#\~/$HOME}"
   online="$(sed -n 's/^online-mode=//p' "$pasta/server.properties" 2>/dev/null | tr -d '\r' || true)"
   [ -n "$online" ] || online="$(perguntar "Aceitar so contas originais? true ou false" "true")"
@@ -19,7 +21,7 @@ criar_env() {
   cat > .env <<FIM
 # Configuracao desta maquina. Nao vai para o GitHub.
 PASTA="$pasta"
-BACKUPS="$HOME/backups-minecraft"
+BACKUPS="$HOME/mine/backups-minecraft"
 MEMORIA=12G
 ONLINE_MODE=$online
 DONO_UID=$(id -u)
