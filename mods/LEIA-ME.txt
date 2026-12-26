@@ -1,3 +1,0 @@
-Mods que não estão no Modrinth podem ser colocados aqui (.jar para Fabric 26.3).
-O instalador copia todos para a pasta do Minecraft.
-Só publique aqui mods cuja licença permita redistribuir.
