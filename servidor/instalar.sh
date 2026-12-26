@@ -12,19 +12,25 @@ main() {
 
   bash scripts/conferir-programas.sh
   bash scripts/configurar.sh
+  bash scripts/agendar-backup.sh   # logo no comeco: se o repositorio mudou de lugar, o cron tem que saber
+  bash scripts/mudar-pasta.sh
   bash scripts/baixar-mods.sh
   bash scripts/parar-servidor.sh
   bash scripts/trocar-mods.sh
   docker compose up -d --force-recreate
-  bash scripts/agendar-backup.sh
   bash scripts/mostrar-endereco.sh
 }
 
 # Chamado pelo curl, os outros scripts ainda nao existem: baixa o repositorio e continua por ele.
 baixar_repositorio() {
-  local destino="$HOME/mine-server"
+  local destino="$HOME/mine/mine-server" antigo="$HOME/mine-server"
   command -v git >/dev/null || { echo "Falta instalar: git"; exit 1; }
-  if [ -d "$destino/.git" ]; then git -C "$destino" pull --ff-only
+  mkdir -p "$HOME/mine"
+  # Antes ele ficava solto no ~. Vai junto o que so existe no notebook: .env e dados-painel.
+  if [ -d "$antigo/.git" ] && [ ! -e "$destino" ]; then
+    git -C "$antigo" pull --ff-only
+    mv "$antigo" "$destino"; echo "Mudou de lugar: $antigo -> $destino"
+  elif [ -d "$destino/.git" ]; then git -C "$destino" pull --ff-only
   else git clone --depth 1 "$REPO" "$destino"; fi
   exec bash "$destino/servidor/instalar.sh"
 }

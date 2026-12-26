@@ -5,7 +5,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 [ ! -f .env ] || . ./.env
 
 MODS_BAIXADOS="$PWD/dados-painel/mods-baixados"
-AUTOMATICOS="${BACKUPS:-$HOME/backups-minecraft}/automaticos"
+AUTOMATICOS="${BACKUPS:-$HOME/mine/backups-minecraft}/automaticos"
 
 confere() { [ -f "$2" ] && echo "$1  $2" | sha1sum -c --status -; }   # sha1, arquivo
 
