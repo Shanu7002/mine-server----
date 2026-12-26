@@ -36,6 +36,22 @@ Para voltar ao antigo: `docker compose down` nesta pasta e `docker start NOME`.
 1. Ponha o arquivo `.schem` ou `.schematic` em `config/worldedit/schematics`, dentro da pasta do servidor.
 2. No jogo, com op: `//schem load NOME`, depois `//paste -a`. Para desfazer, `//undo`.
 
+## Proteger o lobby (YAWP)
+
+No jogo, com op. Troque X, Y e Z pelos cantos de cada área.
+
+1. Crie as duas áreas:
+   - `/yawp dim minecraft:overworld create local lobby Cuboid X1 Y1 Z1 X2 Y2 Z2`
+   - `/yawp dim minecraft:overworld create local entorno Cuboid X1 Y1 Z1 X2 Y2 Z2`
+2. No lobby, ninguém quebra nem coloca bloco:
+   - `/yawp local minecraft:overworld lobby add flag break-blocks`
+   - `/yawp local minecraft:overworld lobby add flag place-blocks`
+   - `/yawp local minecraft:overworld lobby state priority 20`
+3. Em volta, ninguém coloca bloco:
+   - `/yawp local minecraft:overworld entorno add flag place-blocks`
+
+A regra vale também para quem tem op. Para mexer no lobby, desligue com `/yawp local minecraft:overworld lobby state enable false` e ligue de novo com `true`. Faça o mesmo com `entorno`.
+
 ## Backup
 
 Os backups ficam no computador do servidor, em `~/backups-minecraft`. Não vão para o GitHub.
