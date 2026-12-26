@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "formigas",
+  "version": "1.0.0",
+  "name": "Formigas",
+  "description": "Barra com a temperatura do PC do Quinco e quantas formigas ele ja cozinhou.",
+  "environment": "server",
+  "entrypoints": { "main": ["minhaserver.Formigas"] },
+  "depends": { "minecraft": "~26.3", "java": ">=21" }
+}
