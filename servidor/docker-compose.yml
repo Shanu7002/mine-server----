@@ -22,6 +22,7 @@ services:
       VIEW_DISTANCE: "10"
       SIMULATION_DISTANCE: "8"
       ONLINE_MODE: ${ONLINE_MODE:?rode o instalar.sh}
+      SEED: ${SEED:-}
     volumes:
       - ${PASTA:?rode o instalar.sh}:/data
 
