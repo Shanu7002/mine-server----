@@ -708,7 +708,10 @@ def ciclo(cont):
     agora = int(time.time())
     j, pc = ler_jogo(), ler_pc()
     with trava:
+        antes = len(mem["eventos"]), mem["eventos"][-1:]
         ler_log()
+        if antes != (len(mem["eventos"]), mem["eventos"][-1:]):
+            salvar()        # sem isto, um painel reiniciado leria e avisaria tudo de novo
         mod = dentro() if j["ligado"] else {}
         pings = mod.get("jogadores")
         if not j["ligado"] or j.get("jogando") == 0:
@@ -850,7 +853,7 @@ if __name__ == "__main__":
     mem.update(ler_json(os.path.join(DADOS, "painel.json"), {}))
     testes.update(ler_json(os.path.join(DADOS, "testes.json"), {}))
     if avisos:
-        avisos.ligar(mem, trava, evento, DADOS)
+        avisos.ligar(mem, trava, evento, DADOS, salvar)
     for f in (laco, laco_mundo, laco_mapa, laco_skins, laco_chat):
         threading.Thread(target=f, daemon=True).start()
     print("Painel no ar na porta", PORTA)
