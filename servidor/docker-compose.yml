@@ -2,7 +2,7 @@
 name: mine-server
 services:
   minecraft:
-    image: itzg/minecraft-server:0.170.0
+    image: itzg/minecraft-server:latest
     container_name: minecraft
     restart: unless-stopped
     stdin_open: true
@@ -14,7 +14,7 @@ services:
       EULA: "TRUE"
       TYPE: FABRIC
       VERSION: "26.3"
-      MODRINTH_PROJECTS: "fabric-api"
+      MODRINTH_PROJECTS: "fabric-api:0.170.0+26.3"
       MEMORY: ${MEMORIA:-12G}
       TZ: America/Sao_Paulo
       UID: ${DONO_UID:-1000}
