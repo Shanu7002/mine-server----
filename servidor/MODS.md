@@ -40,7 +40,7 @@ Para conferir no servidor: `ls ~/mcserver/mods`
 | Wandering Trader May Leave | [wanderingtradermayleave-26.3.0-2.1.jar](https://modrinth.com/mod/kj7dPTJo/version/dmXzrRDZ) |
 | Waystones | [waystones-fabric-26.3-26.3.0.4.jar](https://modrinth.com/mod/LOpKHB2A/version/ErVJRuWP) |
 
-## Só no servidor (22)
+## Só no servidor (24)
 
 | Mod | Arquivo |
 |---|---|
@@ -60,12 +60,14 @@ Para conferir no servidor: `ls ~/mcserver/mods`
 | Moog's Voyager Structures | [MoogsVoyagerStructures-universal-1.21-5.2.1.jar](https://modrinth.com/mod/OQAgZMH1/version/HR51fyq3) |
 | Polymer | [polymer-bundled-0.18.8+26.3.jar](https://modrinth.com/mod/xGdtZczs/version/frFCXC9H) |
 | RightClickHarvest | [rightclickharvest-fabric-4.7.2-26.3.x.jar](https://modrinth.com/mod/Cnejf5xM/version/UDkHxLtI) |
+| Skin Restorer | [skinrestorer-2.11.1+26.3-fabric.jar](https://modrinth.com/mod/ghrZDhGW/version/uPYFkQMi) |
 | spark | [spark-1.10.199-fabric.jar](https://modrinth.com/mod/l6YH9Als/version/9no1HuPN) |
 | Structory | [Structory_26.3_v1.3.18+26.3.jar](https://modrinth.com/mod/aKCwCJlY/version/GjOkOVW4) |
 | Terralith | [Terralith_26.3_v2.6.5+26.3.jar](https://modrinth.com/mod/8oi3bsk5/version/aGE3hYAA) |
 | Towns and Towers | [t_and_t-fabric-neoforge-1.13.13.jar](https://modrinth.com/mod/DjLobEOy/version/vHZIKy6e) |
 | Universal Graves | [graves-3.13.0+26.3.jar](https://modrinth.com/mod/yn9u3ypm/version/r9hY06vQ) |
 | WorldEdit | [worldedit-mod-7.4.6.jar](https://modrinth.com/mod/1u6JkXh5/version/ByRNkO83) |
+| YAWP (proteção de áreas, beta) | [yawp-26.3-fabric-0.6.4-beta2.jar](https://modrinth.com/mod/py6EMmAJ/version/qt22ACwj) |
 
 ## Só no jogador (18)
 

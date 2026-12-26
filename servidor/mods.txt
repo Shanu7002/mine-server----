@@ -54,4 +54,6 @@ e7c06932ae7ac1a0bc489cca2ef6c28bacdce606  variantsandventures-fabric-1.0.31+mc26
 e435cf1501109af058353feaab6f9aeded047261  wanderingtradermayleave-26.3.0-2.1.jar  kj7dPTJo/dmXzrRDZ
 72be66de6f963be0e8006cada66add088ca76e4a  waystones-fabric-26.3-26.3.0.4.jar  LOpKHB2A/ErVJRuWP
 8f7962199ec8b3fef214b7f81c07fcf2d1eac28f  worldedit-mod-7.4.6.jar  1u6JkXh5/ByRNkO83
+452e7c5cf7686986edfb3339e5439ac971908080  skinrestorer-2.11.1+26.3-fabric.jar  ghrZDhGW/uPYFkQMi
+a7913711d6d0f9845e912f3978be6119de89c1e9  yawp-26.3-fabric-0.6.4-beta2.jar  py6EMmAJ/qt22ACwj
 853519f9112bce4ba876fa408fcc5113eef7aefb  painel-do-servidor-1.0.0.jar  servidor
