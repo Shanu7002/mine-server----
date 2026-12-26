@@ -212,10 +212,14 @@ def backups():
     for linha in ler(os.path.join(DADOS, "backups.jsonl"), "").splitlines()[-200:]:
         try:
             b = json.loads(linha)
+            if "apagado" in b:   # automatico antigo, apagado de proposito pelo backup-automatico.sh
+                feitos.pop(os.path.basename(b["apagado"]), None)
+                continue
             feitos[os.path.basename(b["arquivo"])] = {"t": b["t"], "ok": bool(b["ok"]), "tamanho": b["tamanho"], "la": False}
         except (ValueError, KeyError, TypeError):
             pass
-    for arq in glob.glob(os.path.join(BACKUPS, "minecraft-*.tar.gz")):
+    for arq in glob.glob(os.path.join(BACKUPS, "minecraft-*.tar.gz")) + \
+            glob.glob(os.path.join(BACKUPS, "automaticos", "automatico-*.tar.gz")):
         nome = os.path.basename(arq)
         try:
             st = os.stat(arq)
