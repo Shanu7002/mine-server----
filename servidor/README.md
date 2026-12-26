@@ -34,7 +34,11 @@ Ficam no notebook, em `~/mine/backups-minecraft`. O jogo desliga enquanto copia.
 
 ### Spawn no bloco exato
 
-Fora do modo aventura, o jogo ignora a altura do `/setworldspawn` e põe a pessoa no teto do lobby. Com o nosso mod `spawn-exato` e `/gamerule respawn_radius 0`, todo mundo nasce no bloco definido. Quem dormiu em cama continua nascendo na cama.
+Fora do modo aventura, o jogo ignora a altura do `/setworldspawn` e põe a pessoa no teto do lobby. Com o nosso mod `spawn-exato`, todo mundo nasce no bloco definido, seja qual for o `respawn_radius`: fique em pé nele e use `/setworldspawn`. Quem dormiu em cama continua nascendo na cama.
+
+### Comando /lobby
+
+Qualquer jogador usa, sem op. Precisa ficar 5 segundos parado e sem levar dano, e só dá para usar de novo depois de 5 minutos. Leva ao bloco do `/setworldspawn`. Para levar a outro ponto, vá até ele com op e use `/lobby marcar`. O `/lobby desmarcar` volta ao spawn.
 
 ### Colar uma construção pronta (WorldEdit)
 
