@@ -26,11 +26,12 @@ Em alguns segundos o canal recebe "O painel do servidor vai avisar por aqui". Pa
 | 🟠 Perdeu a conexão | Uns 45 segundos depois, para saber se foi só um ou todos |
 | 💀 Morreu | Com a causa |
 | 🏆 Conquistou | Só o que o jogo já anuncia no chat |
+| 👹 Chefe de evento | Quando aparece, com o lugar e o nível, e quando é derrotado ou vai embora |
 | ⚠️ O servidor está travando | TPS abaixo de 15 por mais de um minuto. Avisa de novo quando volta ao normal |
 | ⚠️ O backup falhou | Uma vez por backup |
 | 🧪 Teste | Quando começa e, no fim, o resumo |
 
-O chat do jogo e as coordenadas não vão para o Discord.
+O chat do jogo e as coordenadas dos jogadores não vão para o Discord. A do chefe vai.
 
 Se o notebook ficar sem internet, os avisos esperam até 6 horas e chegam com o horário certo. Com ele desligado, nada é enviado.
 
