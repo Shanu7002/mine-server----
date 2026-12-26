@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "spawn-exato",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "Spawn exato",
   "description": "Todos nascem no bloco exato do /setworldspawn, mesmo debaixo de teto. E o comando /lobby leva para la.",
   "environment": "server",

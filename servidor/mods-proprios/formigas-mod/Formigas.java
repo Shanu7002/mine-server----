@@ -42,14 +42,14 @@ public final class Formigas implements ModInitializer {
     private static final String NICK = "(qu|k)[ie]n?[ckq]+u?o.*2014.*";
     private static final double FRIO = 45, PERTO = 16;
     private static final long[] MARCOS = {10, 50, 100, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000};
-    private static final String[] TITULOS = {"Pisador de Formiga", "Dedetizador", "Inimigo do Formigueiro",
-            "Tamanduá", "Tamanduá-Bandeira", "Cooler do Inferno", "Terror da Rainha", "Fim do Formigueiro",
-            "Extinção em Massa", "Lenda das Formigas", "Deus do Baygon"};
-    private static final String[] ENTRADAS = {"As formigas já sentiram o cooler ligar.",
-            "O formigueiro da placa-mãe entrou em alerta.", "A rainha mandou evacuar o gabinete.",
-            "Tem formiga fazendo a mala."};
-    private static final String[] SUSTOS = {"Uma formiga entrou na fonte.", "Acharam o caminho da placa de vídeo.",
-            "Formiga fazendo ninho no cooler.", "Roeram um cabo. Era importante."};
+    private static final String[] TITULOS = {"Ant Stomper", "Exterminator", "Enemy of the Anthill",
+            "Anteater", "Giant Anteater", "Cooler from Hell", "Terror of the Queen", "End of the Anthill",
+            "Mass Extinction", "Legend of the Ants", "God of Bug Spray"};
+    private static final String[] ENTRADAS = {"The ants already felt the cooler spin up.",
+            "The motherboard anthill is on high alert.", "The queen ordered everyone out of the case.",
+            "Some ants are packing their bags."};
+    private static final String[] SUSTOS = {"An ant got into the power supply.", "They found the way to the graphics card.",
+            "Ants are nesting in the cooler.", "They chewed through a cable. It was important."};
 
     private static final Random SORTE = new Random();
     private static final Map<UUID, Pc> DENTRO = new HashMap<>();
@@ -119,9 +119,9 @@ public final class Formigas implements ModInitializer {
         pc.x = j.getX();
         pc.y = j.getY();
         pc.z = j.getZ();
-        falar(s, "O PC do " + nome(j) + " ligou. " + ENTRADAS[SORTE.nextInt(ENTRADAS.length)]
-                + (pc.mortas > 0 ? " Já foram " + formigas(pc.mortas) + "." : ""), ChatFormatting.GOLD);
-        titulo(j, "PC ligado", "Mais quente, mais formiga morta", ChatFormatting.GOLD);
+        falar(s, nome(j) + "'s PC is on. " + ENTRADAS[SORTE.nextInt(ENTRADAS.length)]
+                + (pc.mortas > 0 ? " So far: " + formigas(pc.mortas) + "." : ""), ChatFormatting.GOLD);
+        titulo(j, "PC is on", "Hotter PC, more dead ants", ChatFormatting.GOLD);
     }
 
     private static void viver(MinecraftServer s, ServerPlayer j, Pc pc, List<ServerPlayer> todos) {
@@ -162,12 +162,12 @@ public final class Formigas implements ModInitializer {
         }
         for (int i = 0; i < MARCOS.length; i++) {
             if (antes < MARCOS[i] && pc.mortas >= MARCOS[i]) {
-                falar(s, nome(j) + " passou de " + formigas(MARCOS[i]) + " e virou " + TITULOS[i] + "!", ChatFormatting.GREEN);
+                falar(s, nome(j) + " passed " + formigas(MARCOS[i]) + " and became " + TITULOS[i] + "!", ChatFormatting.GREEN);
             }
         }
 
-        pc.barra.setName(Component.literal(String.format(Locale.ROOT, "PC do %s: %.0f °C%s  |  %s  |  %s",
-                nome(j), pc.temp, deVerdade ? " de verdade" : "", formigas(pc.mortas), cargo(pc.mortas))));
+        pc.barra.setName(Component.literal(String.format(Locale.ROOT, "%s's PC: %.0f °C%s  |  %s  |  %s",
+                nome(j), pc.temp, deVerdade ? " (real)" : "", formigas(pc.mortas), cargo(pc.mortas))));
         pc.barra.setProgress((float) Math.max(0, Math.min(1, (pc.temp - 30) / 70)));
         pc.barra.setColor(pc.temp >= 80 ? BossBarColor.RED : pc.temp >= 60 ? BossBarColor.YELLOW : BossBarColor.GREEN);
         // So ele e quem esta por perto veem a barra.
@@ -189,12 +189,12 @@ public final class Formigas implements ModInitializer {
         if (!deVerdade) pc.temp = 60;
         j.level().sendParticles(ParticleTypes.LARGE_SMOKE, j.getX(), j.getY() + 1, j.getZ(), 60, 0.5, 0.8, 0.5, 0.03);
         j.level().playSound(null, j.getX(), j.getY(), j.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1, 0.8f);
-        titulo(j, "SUPERAQUECEU", formigas(cozidas) + " de uma vez", ChatFormatting.RED);
+        titulo(j, "OVERHEATED", formigas(cozidas) + " at once", ChatFormatting.RED);
         // No chat de todos, no maximo uma vez a cada 10 minutos.
         long agora = System.currentTimeMillis();
         if (agora - pc.avisou >= 600_000) {
             pc.avisou = agora;
-            falar(s, "O PC do " + nome(j) + " bateu " + Math.round(pico) + " °C" + (deVerdade ? " de verdade" : "") + ": " + formigas(cozidas) + " de uma vez.", ChatFormatting.RED);
+            falar(s, nome(j) + "'s PC hit " + Math.round(pico) + " °C" + (deVerdade ? " (real)" : "") + ": " + formigas(cozidas) + " at once.", ChatFormatting.RED);
         }
         gravar(j.getUUID(), pc);
     }
@@ -207,7 +207,7 @@ public final class Formigas implements ModInitializer {
     }
 
     private static String cargo(long mortas) {
-        String c = "Hospedeiro";
+        String c = "Host";
         for (int i = 0; i < MARCOS.length; i++) if (mortas >= MARCOS[i]) c = TITULOS[i];
         return c;
     }
@@ -217,7 +217,7 @@ public final class Formigas implements ModInitializer {
     }
 
     private static String formigas(long n) {
-        return String.format(Locale.ROOT, "%,d", n).replace(',', '.') + (n == 1 ? " formiga morta" : " formigas mortas");
+        return String.format(Locale.ROOT, "%,d", n) + (n == 1 ? " dead ant" : " dead ants");
     }
 
     private static void falar(MinecraftServer s, String texto, ChatFormatting cor) {

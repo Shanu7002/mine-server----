@@ -32,17 +32,21 @@ Ficam no notebook, em `~/mine/backups-minecraft`. O jogo desliga enquanto copia.
 
 ## No jogo, com op
 
+### Idioma
+
+As mensagens dos nossos mods, os avisos de backup e as do SkinRestorer saem em inglês para todos. Os textos do próprio Minecraft (itens, conquistas, respostas de comandos) seguem o idioma escolhido em cada PC: em **Options > Language**, use **English (US)**.
+
 ### Spawn no bloco exato
 
 Fora do modo aventura, o jogo ignora a altura do `/setworldspawn` e põe a pessoa no teto do lobby. Com o nosso mod `spawn-exato`, todo mundo nasce no bloco definido, seja qual for o `respawn_radius`: fique em pé nele e use `/setworldspawn`. Quem dormiu em cama continua nascendo na cama.
 
 ### Comando /lobby
 
-Qualquer jogador usa, sem op. Precisa ficar 5 segundos parado e sem levar dano, e só dá para usar de novo depois de 5 minutos. Leva ao bloco do `/setworldspawn`. Para levar a outro ponto, vá até ele com op e use `/lobby marcar`. O `/lobby desmarcar` volta ao spawn.
+Qualquer jogador usa, sem op. Precisa ficar 5 segundos parado e sem levar dano, e só dá para usar de novo depois de 5 minutos. Leva ao bloco do `/setworldspawn`. Para levar a outro ponto, vá até ele com op e use `/lobby set`. O `/lobby unset` volta ao spawn.
 
 ### Skins do grupo
 
-Qualquer jogador escolhe uma, sem op:
+Qualquer jogador troca a própria skin, sem op:
 
 ```
 /skin set grupo NOME
@@ -50,7 +54,7 @@ Qualquer jogador escolhe uma, sem op:
 
 ![Prévia das skins](skins/previa.jpg)
 
-Nomes: `apotheosis`, `astronauta`, `capivara`, `cavaleiro`, `dedetizador`, `mago`, `minerador`, `naruto_gaymer`, `numeroab`, `patrulheiro`, `shanu7002` e `viking`. Quem entra sem skin ganha uma delas. Para pôr em outro jogador, com op, escreva o nick no fim. Para criar outra, ponha um PNG de 64x64 em `skins/`, sem espaço nem acento no nome, e rode o `instalar.sh`.
+Nomes: `apotheosis`, `astronauta`, `capivara`, `cavaleiro`, `dedetizador`, `mago`, `minerador`, `naruto_gaymer`, `numeroab`, `patrulheiro`, `shanu7002` e `viking`. Quem entra pela primeira vez ganha a skin que está com o nick dele em `skins/donos.txt`, ou uma das outras. Fica tudo no servidor: o jogador não instala nada. Só quem tem op muda a skin de outro: escreva o nick no fim do comando. Para criar outra, ponha um PNG de 64x64 em `skins/`, sem espaço nem acento no nome, e rode o `instalar.sh`. Se for de alguém, acrescente `NICK SKIN` ao `donos.txt`.
 
 ### Colar uma construção pronta (WorldEdit)
 
