@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "spawn-exato",
+  "version": "1.0.0",
+  "name": "Spawn exato",
+  "description": "Com /gamerule respawn_radius 0, todos nascem no bloco exato do /setworldspawn, mesmo debaixo de teto.",
+  "environment": "server",
+  "mixins": ["spawn-exato.mixins.json"],
+  "depends": { "minecraft": "~26.3" }
+}

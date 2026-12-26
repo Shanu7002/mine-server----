@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "minhaserver.spawn",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["SpawnExato"],
+  "injectors": { "defaultRequire": 0 }
+}
