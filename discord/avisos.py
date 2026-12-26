@@ -5,12 +5,12 @@ O link do canal nao fica no GitHub: ele e lido de servidor/dados-painel/discord.
 import hashlib, json, os, re, threading, time, urllib.error, urllib.request
 
 DADOS, DIA = "/dados", 86400
-mem, trava, evento = {}, threading.Lock(), None     # o painel entrega os dele em ligar()
+mem, trava, evento, salvar = {}, threading.Lock(), None, None     # o painel entrega os dele em ligar()
 
 
-def ligar(memoria, trava_do_painel, evento_do_painel, pasta):
-    global mem, trava, evento, DADOS
-    mem, trava, evento, DADOS = memoria, trava_do_painel, evento_do_painel, pasta
+def ligar(memoria, trava_do_painel, evento_do_painel, pasta, salvar_do_painel):
+    global mem, trava, evento, DADOS, salvar
+    mem, trava, evento, DADOS, salvar = memoria, trava_do_painel, evento_do_painel, pasta, salvar_do_painel
     for chave, vazio in (("fila", []), ("quedas", []), ("disc", {})):
         mem.setdefault(chave, vazio)
     threading.Thread(target=laco_discord, daemon=True).start()
@@ -43,9 +43,11 @@ def avisa(texto, quando=None):
 def evento_discord(tipo, nome, texto, quando):
     d, antes = mem["disc"], mem["disc"].get("estado")
     if tipo == "ligou":
-        d["estado"] = "on"
+        d["estado"], d["falhas"] = "on", 0
         texto = "Servidor ligado de novo, depois de cair sem aviso" if antes in ("on", "caiu") else texto
     elif tipo == "desligou":
+        if antes == "parado" and 0 <= quando - d.get("parou", 0) < 120:
+            return      # o mesmo desligamento, escrito de novo no log
         d["estado"], d["parou"] = "parado", int(quando)
     elif tipo in ("saiu", "caiu") and 0 <= quando - d.get("parou", 0) < 60:
         return          # o servidor foi desligado, e o aviso disso basta
@@ -160,6 +162,7 @@ def laco_discord():
             with trava:
                 enviados = [x[0] for x in lote]
                 mem["fila"] = [a for a in mem["fila"] if not any(a is e for e in enviados)]
+                salvar()        # se o painel reiniciar agora, nao manda de novo
         except urllib.error.HTTPError as e:
             pausa = 600 if e.code in (401, 403, 404) else 30
             print("O Discord recusou o aviso, codigo", e.code)
