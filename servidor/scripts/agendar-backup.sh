@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Poe o backup-automatico.sh no cron. Para desligar, ponha BACKUP_AUTOMATICO=nao no .env e rode o instalar.sh.
-# Sem o cron, so avisa: o servidor funciona igual.
 set -euo pipefail
 . "$(dirname "$0")/comum.sh"
 marca="# mine-server: backup automatico"

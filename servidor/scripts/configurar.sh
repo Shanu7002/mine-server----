@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Na primeira vez, faz as perguntas e cria o .env. Depois, so garante que as pastas existem.
 set -euo pipefail
 . "$(dirname "$0")/comum.sh"
 
-perguntar() { # pergunta, resposta padrao. Le do teclado mesmo quando o script vem do curl.
+perguntar() {
   local r=""
   if { true </dev/tty; } 2>/dev/null; then read -r -p "$1 [$2]: " r </dev/tty || true; fi
   echo "${r:-$2}"
@@ -11,7 +10,6 @@ perguntar() { # pergunta, resposta padrao. Le do teclado mesmo quando o script v
 
 criar_env() {
   local pasta online padrao="$HOME/mine/mcserver"
-  # Servidor de antes, solto no ~: usa ele. O mudar-pasta.sh leva para ~/mine.
   if [ -d "$HOME/mcserver" ] && [ ! -e "$padrao" ]; then padrao="$HOME/mcserver"; fi
   pasta="$(perguntar "Pasta do servidor (mundo, mods e config)" "$padrao")"
   pasta="${pasta/#\~/$HOME}"
@@ -32,6 +30,5 @@ FIM
 }
 
 [ -f .env ] || criar_env
-# shellcheck disable=SC1091
 . ./.env
 mkdir -p "$PASTA/mods" "$PASTA/config" "$BACKUPS" dados-painel

@@ -13,10 +13,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Fora do modo aventura, o jogo ignora a altura do spawn e poe a pessoa no bloco mais alto da coluna,
- * ou seja, no teto do lobby. Com respawn_radius 0, usa aqui a mesma conta do modo aventura.
- */
 @Mixin(PlayerSpawnFinder.class)
 public abstract class SpawnExato {
     @Shadow

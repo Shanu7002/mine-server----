@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Avisa no chat 30, 15 e 5 minutos antes do backup, e so termina as 5h.
 set -uo pipefail
 . "$(dirname "$0")/comum.sh" || exit 1
 espera() { local s=$(( $1 - $(date +%s) )); [ "$s" -le 0 ] || sleep "$s"; }

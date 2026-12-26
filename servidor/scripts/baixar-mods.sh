@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Baixa e confere os mods de mods.txt numa pasta separada. Nao mexe no servidor.
 set -euo pipefail
 . "$(dirname "$0")/comum.sh"
 mkdir -p "$MODS_BAIXADOS"

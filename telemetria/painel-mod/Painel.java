@@ -10,11 +10,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
-/**
- * A cada 5 segundos grava painel-jogadores.json na pasta do servidor, com quem esta dentro e o ping
- * que o proprio jogo mede, mais o TPS e o tempo dos ticks desses 5 segundos. A cada 10 segundos, salva as estatisticas desses jogadores, que o jogo so
- * salvaria a cada 5 minutos ou quando a pessoa sai. Um erro aqui nunca derruba o servidor.
- */
 public final class Painel implements ModInitializer {
     private static final long PAUSA = 5000;
     private static int ticksAntes = -1;
@@ -68,7 +63,6 @@ public final class Painel implements ModInitializer {
         }
     }
 
-    /** TPS, tick medio e pior tick desde a ultima leitura. Vazio quando o jogo esta pausado, sem ninguem. */
     private static String ritmo(MinecraftServer servidor) {
         int ticks = servidor.getTickCount(), novos = ticks - ticksAntes;
         long agora = System.nanoTime();

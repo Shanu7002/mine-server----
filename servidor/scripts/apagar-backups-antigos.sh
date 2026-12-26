@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Apaga os backups automaticos que passarem de 3, so depois de conferir a copia nova.
-# Recebe o nome do mais novo de antes do backup, para saber se apareceu outro.
 set -uo pipefail
 . "$(dirname "$0")/comum.sh" || exit 1
 GUARDAR=3

@@ -12,9 +12,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
 
-/** Recebe os dados e grava em painel-pcs.json, que o painel le. O mod das formigas usa a temperatura. */
 public final class Servidor implements DedicatedServerModInitializer {
-    /** uuid -> {temperatura, hora em ms}. So tipos do Java, para os dois mods nao dependerem um do outro. */
     private static final Map<UUID, long[]> TEMPS = new ConcurrentHashMap<>();
     private static final Map<String, String> LINHAS = new TreeMap<>();
     private static final Map<String, Long> HORAS = new TreeMap<>();

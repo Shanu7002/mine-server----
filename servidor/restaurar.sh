@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Volta um backup:  bash restaurar.sh ~/mine/backups-minecraft/minecraft-DATA.tar.gz
 set -euo pipefail
 [ $# = 1 ] && [ -f "$1" ] || { echo "Uso: bash restaurar.sh ARQUIVO.tar.gz"; exit 1; }
 arquivo="$(realpath "$1")"; cd "$(dirname "$0")"; . ./.env

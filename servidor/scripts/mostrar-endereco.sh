@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Mostra o endereco do painel no Tailscale.
 set -euo pipefail
 . "$(dirname "$0")/comum.sh"
 ip="$(tailscale ip -4 2>/dev/null | head -1 || true)"

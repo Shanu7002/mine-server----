@@ -1,5 +1,3 @@
-# Baixa o repositorio e instala os mods. Uso, no PowerShell:
-# irm https://raw.githubusercontent.com/Shanu7002/mine-server----/main/usuarios/baixar.ps1 | iex
 & {
     $ErrorActionPreference = "Stop"
     $ProgressPreference = "SilentlyContinue"

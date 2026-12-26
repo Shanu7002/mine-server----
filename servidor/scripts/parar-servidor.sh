@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Para o Minecraft e libera a porta dele.
-# O servidor antigo, criado com docker run, usa a mesma porta. Ele e parado, nao apagado.
 set -euo pipefail
 . "$(dirname "$0")/comum.sh"
 if docker container inspect minecraft >/dev/null 2>&1 && [ -z "$(docker compose ps -aq minecraft)" ]; then

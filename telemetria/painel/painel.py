@@ -1,10 +1,3 @@
-"""Painel do servidor de Minecraft. So Python padrao, sem nada para instalar.
-
-Le: o Fabric Exporter (TPS, chunks, entidades), o mod painel-do-servidor (ping), a resposta do jogo, os arquivos do servidor
-(estatisticas e log), e o proprio computador. Nao manda nenhum comando ao servidor: os botoes da pagina so
-comecam e param os testes, que ficam guardados na pasta de dados do painel. Os avisos
-no Discord ficam na pasta discord deste repositorio. Sem ela, o painel funciona igual, so nao avisa.
-"""
 import glob, json, os, re, socket, struct, sys, threading, time, urllib.request, uuid, hashlib, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -25,7 +18,7 @@ except ImportError:
     avisos = None
 
 trava = threading.Lock()
-estado = {}                       # o que a pagina recebe em /api
+estado = {}
 mem = {"hist": [], "eventos": [], "fotos": [], "log": [0, 0], "online": {}, "visto": {}}
 
 
@@ -54,7 +47,6 @@ def salvar():
         print("Nao consegui salvar o historico:", e)
 
 
-# ---------- jogo ----------
 def varint(n):
     n &= 0xFFFFFFFF
     s = b""
@@ -67,7 +59,6 @@ def varint(n):
 
 
 def ping_jogo():
-    """O mesmo pedido que a lista de servidores do Minecraft faz."""
     with socket.create_connection((SERVIDOR, PORTA_JOGO), 3) as s:
         s.settimeout(3)
         nome = SERVIDOR.encode()
@@ -152,7 +143,6 @@ def ler_jogo():
     return j
 
 
-# ---------- computador ----------
 cpu_antes = None
 
 
@@ -207,12 +197,11 @@ def tamanho(pasta):
 
 
 def backups():
-    """Compara o que o backup.sh anotou com o que esta na pasta agora."""
     feitos = {}
     for linha in ler(os.path.join(DADOS, "backups.jsonl"), "").splitlines()[-200:]:
         try:
             b = json.loads(linha)
-            if "apagado" in b:   # automatico antigo, apagado de proposito pelo backup-automatico.sh
+            if "apagado" in b:
                 feitos.pop(os.path.basename(b["apagado"]), None)
                 continue
             feitos[os.path.basename(b["arquivo"])] = {"t": b["t"], "ok": bool(b["ok"]), "tamanho": b["tamanho"], "la": False}
@@ -236,7 +225,6 @@ def backups():
             "sumiram": sum(b["ok"] and not b["la"] for b in lista)}
 
 
-# ---------- jogadores ----------
 def offline(nome):
     b = bytearray(hashlib.md5(("OfflinePlayer:" + nome).encode()).digest())
     b[6] = b[6] & 15 | 48
@@ -253,7 +241,6 @@ def estatisticas():
         nomes.setdefault(offline(n), n)
     s = {}
     mundo = pasta_mundo()
-    # O caminho mudou entre versoes do jogo, entao procura nos dois.
     for f in glob.glob(glob.escape(mundo) + "/stats/*.json") + glob.glob(glob.escape(mundo) + "/players/stats/*.json"):
         nome = nomes.get(os.path.basename(f)[:-5])
         d = ler_json(f, {}).get("stats", {})
@@ -274,14 +261,12 @@ def estatisticas():
 
 
 def de_24h(total):
-    """Soma o que cada um fez entre uma foto e a seguinte, nas ultimas 24 horas."""
     dia = {}
     fotos = [f["s"] for f in mem["fotos"]] + [total]
     antes = dict(fotos[0])
     for foto in fotos:
         for nome, s in foto.items():
             velho = antes.get(nome, {})
-            # O tempo jogado so diminui quando o mundo e trocado: ai a conta recomeca do zero.
             if s["tempo"] < velho.get("tempo", 0):
                 velho = {}
             d = dia.setdefault(nome, dict.fromkeys(s, 0))
@@ -389,7 +374,6 @@ def ler_log():
 
 
 def dentro():
-    """O que o mod painel-do-servidor grava: quem esta no servidor, o ping e o ritmo dos ultimos 5 segundos."""
     d = ler_json(os.path.join(MUNDO, "painel-jogadores.json"), {})
     if isinstance(d, dict) and abs(time.time() - d.get("t", 0)) < 30 and isinstance(d.get("jogadores"), dict):
         return d
@@ -397,15 +381,12 @@ def dentro():
 
 
 def pcs():
-    """PC de quem aceitou a telemetria (mod pc-do-jogador). So vale a medida dos ultimos 30 segundos."""
     d = ler_json(os.path.join(MUNDO, "painel-pcs.json"), {})
     if not isinstance(d, dict):
         return {}
     return {n: v for n, v in d.items() if isinstance(v, dict) and abs(time.time() - (v.get("t") or 0)) < 30}
 
 
-# ---------- testes ----------
-# Um teste guarda so o trecho entre comecar e parar. O resto do painel nao depende dele.
 testes = {"atual": None, "feitos": []}
 MEDIDAS = ["tps", "tick", "pior", "chunks", "entidades", "cpu", "mem", "jogando"]
 MAX_PONTOS, MAX_TESTES = 720, 30
@@ -445,12 +426,12 @@ def comecar_teste(p):
 
 def soma(d, chave, v):
     if v is not None:
-        a = d.setdefault(chave, [0, 0, v, v])   # quantos, total, menor, maior
+        # quantos, total, menor, maior
+        a = d.setdefault(chave, [0, 0, v, v])
         a[:] = [a[0] + 1, a[1] + v, min(a[2], v), max(a[3], v)]
 
 
 def junta(a, b):
-    """Dois pontos viram um: media das medidas, e o maior valor no pior tick e no ping."""
     def f(i, x, y):
         v = [k for k in (x, y) if k is not None]
         return None if not v else max(v) if i in (3, 9) else round(sum(v) / len(v), 2)
@@ -461,7 +442,7 @@ def diferenca(antes, total, alvo):
     jog = {}
     for nome, s in total.items():
         velho = antes.get(nome, {})
-        if s["tempo"] < velho.get("tempo", 0):   # o mundo foi trocado
+        if s["tempo"] < velho.get("tempo", 0):
             velho = {}
         d = {k: max(0, v - velho.get(k, 0)) for k, v in s.items()}
         if nome == alvo or (alvo is None and any(d.values())):
@@ -478,7 +459,7 @@ def medir_teste(agora, j, pc, mod):
          "chunks": sum(j["chunks"].values()) if j.get("chunks") else None,
          "entidades": sum(j["entidades"].values()) if j.get("entidades") else None,
          "cpu": pc.get("cpu"), "mem": j.get("mem") and round(j["mem"] / 2**30, 2), "jogando": j.get("jogando")}
-    if "tps" not in mod and not pausado:   # sem o mod novo, vale a media de 1 minuto do Fabric Exporter
+    if "tps" not in mod and not pausado:
         v["tps"], v["tick"], v["pior"] = j.get("tps") and min(20, j["tps"]), j.get("tick"), j.get("tick_max")
     if not j["ligado"]:
         t["fora"] += 5
@@ -489,7 +470,6 @@ def medir_teste(agora, j, pc, mod):
     for n, p in pings.items():
         soma(t["ping"], n, p)
     ponto = [agora] + [v[k] for k in MEDIDAS] + [max(pings.values(), default=None)]
-    # Um teste longo guarda pontos mais espacados, para a pagina continuar leve.
     if t["n"] % t["passo"]:
         t["pontos"][-1] = junta(t["pontos"][-1], ponto)
     else:
@@ -525,15 +505,14 @@ def testes_pagina():
     return {"atual": a and limpa(a), "feitos": [limpa(t, "pontos") for t in testes["feitos"]]}
 
 
-# ---------- mapa explorado ----------
-mapa = {}   # {dimensao: {"x,z" da regiao: {"i": inode, "t": ultima leitura, "g": gerados, "e": explorados}}}
+# {dimensao: {"x,z" da regiao: {"i": inode, "t": ultima leitura, "g": gerados, "e": explorados}}}
+mapa = {}
 PASTAS = {"overworld": ["region", "dimensions/minecraft/overworld/region"],
           "the_nether": ["DIM-1/region", "dimensions/minecraft/the_nether/region"],
           "the_end": ["DIM1/region", "dimensions/minecraft/the_end/region"]}
 
 
 def visitado(f, inicio, setores):
-    """O jogo conta por quanto tempo teve jogador perto de cada chunk. Zero e chunk so gerado."""
     f.seek(inicio * 4096)
     tam, tipo = struct.unpack(">IB", f.read(5))
     if tipo not in (1, 2, 3) or not 1 < tam <= setores * 4096:
@@ -545,7 +524,6 @@ def visitado(f, inicio, setores):
 
 
 def ler_regiao(arq, r):
-    """Cada .mca guarda 32 por 32 chunks. So abre os que mudaram desde a ultima leitura."""
     st = os.stat(arq)
     if not r or r["i"] != st.st_ino:
         r = {"i": st.st_ino, "t": 0, "g": 0, "e": 0}
@@ -567,7 +545,7 @@ def ler_regiao(arq, r):
                 except (OSError, struct.error, zlib.error):
                     pass
                 if n % 16 == 0:
-                    time.sleep(0.01)  # sem pressa, para nao disputar processador com o jogo
+                    time.sleep(0.01)
     return {"i": st.st_ino, "t": agora, "g": gerados, "e": explorados & gerados}
 
 
@@ -597,11 +575,9 @@ def laco_mapa():
 
 
 def mapa_pagina():
-    """Dois numeros em hexadecimal por regiao: chunks explorados e chunks gerados."""
     return {d: {k: ["%x" % r["e"], "%x" % r["g"]] for k, r in list(rs.items()) if r["g"]} for d, rs in list(mapa.items())}
 
 
-# ---------- coleta ----------
 def ciclo(cont):
     agora = int(time.time())
     j, pc = ler_jogo(), ler_pc()
@@ -636,7 +612,7 @@ def ciclo(cont):
             print("Erro na vigia:", repr(e))
         try:
             medir_teste(agora, j, pc, mod)
-        except Exception as e:   # um erro no teste nao pode parar o resto do painel
+        except Exception as e:
             print("Erro no teste:", repr(e))
         dia = de_24h(ciclo.total)
         maquinas = pcs() if j["ligado"] else {}
@@ -645,7 +621,6 @@ def ciclo(cont):
             on = mem["online"].get(nome)
             jogadores.append({
                 "nome": nome, "online": bool(on), "desde": on and on["desde"], "visto": mem["visto"].get(nome),
-                # O jogo mede a cada 15 segundos. Zero quer dizer que ainda nao mediu.
                 "ping": ((pings or {}).get(nome) or None) if on else None,
                 "maquina": maquinas.get(nome) if on else None,
                 "total": ciclo.total.get(nome), "dia": dia.get(nome)})
@@ -666,7 +641,7 @@ def laco():
         ini = time.time()
         try:
             ciclo(cont)
-        except Exception as e:  # um arquivo estranho nao pode derrubar o painel
+        except Exception as e:
             print("Erro na coleta:", repr(e))
         cont += 1
         time.sleep(max(1, 5 - (time.time() - ini)))
@@ -708,7 +683,6 @@ class Pagina(BaseHTTPRequestHandler):
         self.manda(200, tipo, corpo)
 
     def do_POST(self):
-        """Comecar e parar teste. So aceita pedido feito pela propria pagina do painel."""
         origem = self.headers.get("Origin", "")
         tam = self.headers.get("Content-Length", "")
         if (self.path != "/api/teste" or origem.split("://")[-1] != self.headers.get("Host")

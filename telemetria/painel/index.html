@@ -3,8 +3,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Pixelify+Sans:wght@600&display=swap">
 <style>
-/* Mesmo mundo da pagina de entrada: ceu, grama, terra, pedra e fundo da mina.
-   De dia o ceu e claro, de noite escuro; com o servidor fora do ar, perde a cor. */
 :root{color-scheme:light;--ceu:light-dark(#8ed2f2,#14264d);--tinta:light-dark(#10263a,#f3f6ff);--sol:light-dark(#fff3b0,#e9eefc);--nuv:light-dark(#fff,#2a3f70);--est:light-dark(transparent,#fff);--m1:light-dark(#79b8d6,#1e3563);--m2:light-dark(#5a9d86,#1d4a55);--gr:light-dark(#5fae3b,#3c7a34);--lz:#ffb52e;--ja:light-dark(#fff0bd,#ffc95c)}
 :root.noite{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -118,7 +116,6 @@ const grafico=(lugar,fixo)=>([c,nome,f,min])=>{const svg=S('svg',{viewBox:'0 0 1
 const gr=G.map(grafico('gg'));
 function tabela(h){const m=new Map();h.forEach(p=>{const k=Math.floor(p[0]/3600);if(!m.has(k))m.set(k,[]);m.get(k).push(p)});const T=$('tab'),md=(l,c)=>{const v=l.map(p=>p[c]).filter(ok);return v.length?v.reduce((a,b)=>a+b)/v.length:null},mm=(l,c)=>{const v=l.map(p=>p[c]).filter(ok);return v.length?Math.max(...v):null};
  T.replaceChildren(E('thead','',E('tr','',...['Hora','Máx. de jogadores','TPS','Tick','Chunks','Processador','Memória do jogo'].map(x=>E('th','',x)))),E('tbody','',...[...m].reverse().map(([k,l])=>E('tr','',...[hora(k*3600),tr(mm(l,1)),tr(md(l,3),n1.format),tr(md(l,2),n1.format,' ms'),tr(md(l,4),v=>nf.format(Math.round(v))),tr(md(l,5),v=>Math.round(v)+'%'),tr(md(l,6),n1.format,' GB')].map(x=>E('td','',x))))))}
-// PC de quem aceitou a telemetria. -1 quer dizer que aquele PC nao mostra a medida.
 function maq(m,lin){if(!m)return;const v=x=>ok(x)&&x>=0,g=x=>n1.format(x/1024);
  if(v(m.fps))lin('PC: FPS',nf.format(m.fps));
  lin('PC: temperatura',v(m.tcpu)?m.tcpu+'\u00a0°C':'não mostra');if(v(m.tgpu))lin('Vídeo: temperatura',m.tgpu+'\u00a0°C');

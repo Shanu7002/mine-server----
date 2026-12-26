@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Deixa a pasta mods do servidor igual a mods.txt. O que sobrar vai para mods-antigos.
-# Usa o que o baixar-mods.sh baixou, com o servidor parado.
 set -euo pipefail
 . "$(dirname "$0")/comum.sh"
 guarda="$PASTA/mods-antigos/$(date +%F_%H-%M-%S)"

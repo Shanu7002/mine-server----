@@ -1,11 +1,7 @@
-"""Avisos no Discord, por webhook. O painel do servidor carrega este arquivo e chama as funcoes daqui.
-
-O link do canal nao fica no GitHub: ele e lido de servidor/dados-painel/discord.txt, no notebook. Veja o README.md.
-"""
 import hashlib, json, os, re, threading, time, urllib.error, urllib.request
 
 DADOS, DIA = "/dados", 86400
-mem, trava, evento = {}, threading.Lock(), None     # o painel entrega os dele em ligar()
+mem, trava, evento = {}, threading.Lock(), None
 
 
 def ligar(memoria, trava_do_painel, evento_do_painel, pasta):
@@ -18,11 +14,10 @@ def ligar(memoria, trava_do_painel, evento_do_painel, pasta):
 
 WEBHOOK = re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w-]+")
 ICONE = {"entrou": "🟢", "saiu": "⚪", "caiu": "🟠", "morreu": "💀", "avanco": "🏆", "ligou": "✅", "desligou": "🛑"}
-JUNTOS, ESPERA = 40, 45      # segundos: quedas do mesmo problema, e quanto esperar antes de avisar uma queda
+JUNTOS, ESPERA = 40, 45
 
 
 def link_discord():
-    """O link da acesso ao canal: fica so neste arquivo do notebook, nunca no GitHub, na pagina ou no log."""
     try:
         with open(os.path.join(DADOS, "discord.txt"), encoding="utf-8") as f:
             m = WEBHOOK.fullmatch(f.read().strip())
@@ -48,11 +43,10 @@ def evento_discord(tipo, nome, texto, quando):
     elif tipo == "desligou":
         d["estado"], d["parou"] = "parado", int(quando)
     elif tipo in ("saiu", "caiu") and 0 <= quando - d.get("parou", 0) < 60:
-        return          # o servidor foi desligado, e o aviso disso basta
+        return
     if quando < time.time() - 600:
-        return          # linha antiga do log, lida quando o painel abre
+        return
     if tipo == "caiu":
-        # Segura um pouco: se todos cairem juntos, vira um aviso so.
         mem["quedas"].append([int(quando), nome])
         juntos = sorted({n for t, n in mem["quedas"] if quando - t <= JUNTOS})
         if len(juntos) >= 2 and not mem["online"]:
@@ -65,7 +59,6 @@ def evento_discord(tipo, nome, texto, quando):
 
 
 def vigia(agora, j, mod, copia):
-    """Problemas que nao aparecem no log. Um aviso quando comeca e, no TPS, um quando passa."""
     d = mem["disc"]
     if j["ligado"]:
         d["falhas"] = 0
@@ -76,7 +69,7 @@ def vigia(agora, j, mod, copia):
             d["estado"] = "on"
     elif d.get("estado") == "on":
         d["falhas"] = d.get("falhas", 0) + 1
-        if d["falhas"] >= 6:     # uns 30 segundos sem resposta, e ninguem mandou desligar
+        if d["falhas"] >= 6:
             d["estado"], mem["quedas"] = "caiu", []
             evento("desligou", None, "Servidor parou de responder sem aviso")
             avisa("🚨 **O servidor caiu ou travou sem aviso**")
@@ -163,7 +156,7 @@ def laco_discord():
         except urllib.error.HTTPError as e:
             pausa = 600 if e.code in (401, 403, 404) else 30
             print("O Discord recusou o aviso, codigo", e.code)
-        except (OSError, ValueError) as e:      # sem internet: a fila espera e vai depois
+        except (OSError, ValueError) as e:
             pausa = 30
             print("Sem contato com o Discord:", type(e).__name__)
         except Exception as e:

@@ -11,10 +11,6 @@ import oshi.hardware.CentralProcessor;
 import oshi.hardware.GlobalMemory;
 import oshi.util.platform.windows.WmiQueryHandler;
 
-/**
- * Mede o PC a cada 5 segundos, so enquanto a pessoa esta num servidor que tem este mod. Em outros
- * servidores e no mundo sozinho nao mede nem manda nada. Um erro aqui nunca derruba o jogo.
- */
 public final class Cliente implements ClientModInitializer {
     public enum Zona { TEMPERATURE }
 
@@ -75,7 +71,6 @@ public final class Cliente implements ClientModInitializer {
         }
     }
 
-    // Estes dois rodam na linha principal do jogo.
     private static void olhar() {
         try {
             Minecraft jogo = Minecraft.getInstance();
@@ -94,7 +89,6 @@ public final class Cliente implements ClientModInitializer {
         }
     }
 
-    /** Zona de temperatura mais quente que o Windows mostra sem ser administrador. Muitos PCs nao mostram nenhuma. */
     private static int tempCpu() {
         if (semZona || !System.getProperty("os.name", "").startsWith("Windows")) return -1;
         int maior = -1;
@@ -115,7 +109,6 @@ public final class Cliente implements ClientModInitializer {
         return maior;
     }
 
-    /** Temperatura e uso da placa de video, pelo programa que vem com o driver da NVIDIA. */
     private static int[] nvidia() {
         int[] nada = {-1, -1};
         if (semNvidia) return nada;
@@ -131,7 +124,6 @@ public final class Cliente implements ClientModInitializer {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (Exception e) {
-            // Sem placa NVIDIA.
         } finally {
             if (p != null) p.destroy();
         }

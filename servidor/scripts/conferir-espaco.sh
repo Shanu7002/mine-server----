@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Confere se o disco tem espaco para mais um backup. Sem espaco, avisa e termina com erro, sem desligar o jogo.
 set -uo pipefail
 . "$(dirname "$0")/comum.sh" || exit 1
 mkdir -p "$AUTOMATICOS" dados-painel || exit 1

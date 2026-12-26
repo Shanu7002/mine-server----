@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Copia as configuracoes do servidor para config-salva/, para subir no GitHub.
-# O repositorio e publico: senhas, enderecos, lista de jogadores e o modo de login ficam de fora.
 set -euo pipefail
 cd "$(dirname "$0")"; . ./.env
 mkdir -p config-salva

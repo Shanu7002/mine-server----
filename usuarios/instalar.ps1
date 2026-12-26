@@ -1,7 +1,4 @@
-﻿# Instala os mods do servidor na pasta do Minecraft.
-# Uso: instalar.bat            (pasta padrão)
-#      instalar.bat -Pasta "D:\Jogos\.minecraft"
-param(
+﻿param(
     [string]$Pasta = "",
     [string]$Api = "https://api.modrinth.com/v2",
     [string]$FabricMeta = "https://meta.fabricmc.net/v2"
@@ -25,12 +22,10 @@ try {
     $temp = Join-Path ([IO.Path]::GetTempPath()) ("mods-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $temp | Out-Null
 
-    # Mods que já vêm na pasta "mods" do repositório.
     $extras = Join-Path $PSScriptRoot "mods"
     $locais = @()
     if (Test-Path -LiteralPath $extras) { $locais = @(Get-ChildItem -LiteralPath $extras -Filter "*.jar" -File) }
 
-    # 1. Junta e confere tudo antes de mexer na pasta do jogo. Só baixa o que não vier no repositório.
     $novos = @()
     foreach ($mod in $lista.mods) {
         $local = @($locais | Where-Object { $_.Name -like $mod.arquivo })
@@ -49,7 +44,6 @@ try {
         if ($nome -notlike $mod.arquivo) {
             throw "$($mod.nome): o arquivo baixado ($nome) não combina com '$($mod.arquivo)' em mods.json."
         }
-        # Já tem exatamente este arquivo: não baixa nem mexe.
         $atual = Join-Path $destino $nome
         if ((Test-Path -LiteralPath $atual -PathType Leaf) -and (Get-FileHash -LiteralPath $atual -Algorithm SHA512).Hash -eq $info.hashes.sha512) {
             Write-Host "Já está certo: $($mod.nome)"
@@ -65,7 +59,6 @@ try {
         $novos += [pscustomobject]@{ Nome = $nome; Origem = $baixado; Padrao = $mod.arquivo }
     }
 
-    # Telemetria do PC: só entra para quem disser que sim. Não responder conta como não.
     $telemetria = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot "telemetria") -Filter "*.jar" -File -ErrorAction SilentlyContinue)[0]
     if ($telemetria) {
         $tinha = Test-Path -Path (Join-Path $destino "pc-do-jogador-*.jar")
@@ -84,14 +77,12 @@ try {
         else { Write-Host "Telemetria: desligada.`n" }
     }
 
-    # Outros .jar do repositório que não estão em mods.json.
     foreach ($jar in $locais) {
         if (@($novos | Where-Object { $_.Nome -eq $jar.Name }).Count -eq 0) {
             $novos += [pscustomobject]@{ Nome = $jar.Name; Origem = $jar.FullName; Padrao = $jar.Name }
         }
     }
 
-    # Perfil oficial do Fabric Loader. O launcher baixa o resto ao abrir essa versão.
     $perfil = "fabric-loader-$($lista.fabric_loader)-$($lista.minecraft)"
     Write-Host "Baixando Fabric Loader $($lista.fabric_loader)..."
     $perfilBaixado = Join-Path $temp "$perfil.json"
@@ -100,7 +91,6 @@ try {
         throw "Fabric Loader: o download veio errado. Rode de novo."
     }
 
-    # 2. Deixa a pasta mods igual à do servidor. O que sobrar é guardado, nunca apagado.
     New-Item -ItemType Directory -Path $destino -Force | Out-Null
     $antigos = Join-Path (Join-Path $Pasta "mods-antigos") (Get-Date -Format "yyyy-MM-dd_HH-mm-ss")
     $trocados = @()
@@ -121,7 +111,6 @@ try {
         $instalados++
     }
 
-    # Liga os pacotes de recursos dos mods, sem mexer nas outras opções do jogo.
     $opcoes = Join-Path $Pasta "options.txt"
     if (Test-Path -LiteralPath $opcoes) {
         $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -154,13 +143,11 @@ try {
         Write-Host "Abra o jogo uma vez e rode de novo para ligar os pacotes do Continuity e do Punchy." -ForegroundColor Yellow
     }
 
-    # Luz dinâmica no modo leve. O padrão do mod é "fancy", que derruba o FPS.
     $luz = Join-Path (Join-Path $Pasta "config") "lambdynlights.toml"
     $utf8Luz = New-Object System.Text.UTF8Encoding($false)
     $textoLuz = $null
     if (Test-Path -LiteralPath $luz) { $textoLuz = [IO.File]::ReadAllText($luz, $utf8Luz) }
     else {
-        # Ainda não abriu o jogo com o mod: usa a configuração que vem dentro dele.
         $jarLuz = @(Get-ChildItem -LiteralPath $destino -Filter "lambdynamiclights-*.jar" -File)[0]
         if ($jarLuz) {
             Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -181,7 +168,6 @@ try {
         Write-Host "Luz dinâmica no modo leve, para não derrubar o FPS."
     }
 
-    # 3. Instala o Fabric Loader como uma versão nova, sem mexer nas que já existem.
     $pastaPerfil = Join-Path (Join-Path $Pasta "versions") $perfil
     New-Item -ItemType Directory -Path $pastaPerfil -Force | Out-Null
     Copy-Item -LiteralPath $perfilBaixado -Destination (Join-Path $pastaPerfil "$perfil.json") -Force
