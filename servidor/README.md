@@ -31,6 +31,11 @@ Para voltar ao antigo: `docker compose down` nesta pasta e `docker start NOME`.
 2. Se o jogador também usa, troque o `id` em `usuarios/mods.json`.
 3. Rode o `instalar.sh` no servidor e avise o grupo para rodar o comando dos jogadores.
 
+## Colar uma construção pronta (WorldEdit)
+
+1. Ponha o arquivo `.schem` ou `.schematic` em `config/worldedit/schematics`, dentro da pasta do servidor.
+2. No jogo, com op: `//schem load NOME`, depois `//paste -a`. Para desfazer, `//undo`.
+
 ## Backup
 
 Os backups ficam no computador do servidor, em `~/backups-minecraft`. Não vão para o GitHub.

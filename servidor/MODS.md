@@ -40,7 +40,7 @@ Para conferir no servidor: `ls ~/mcserver/mods`
 | Wandering Trader May Leave | [wanderingtradermayleave-26.3.0-2.1.jar](https://modrinth.com/mod/kj7dPTJo/version/dmXzrRDZ) |
 | Waystones | [waystones-fabric-26.3-26.3.0.4.jar](https://modrinth.com/mod/LOpKHB2A/version/ErVJRuWP) |
 
-## Só no servidor (21)
+## Só no servidor (22)
 
 | Mod | Arquivo |
 |---|---|
@@ -65,6 +65,7 @@ Para conferir no servidor: `ls ~/mcserver/mods`
 | Terralith | [Terralith_26.3_v2.6.5+26.3.jar](https://modrinth.com/mod/8oi3bsk5/version/aGE3hYAA) |
 | Towns and Towers | [t_and_t-fabric-neoforge-1.13.13.jar](https://modrinth.com/mod/DjLobEOy/version/vHZIKy6e) |
 | Universal Graves | [graves-3.13.0+26.3.jar](https://modrinth.com/mod/yn9u3ypm/version/r9hY06vQ) |
+| WorldEdit | [worldedit-mod-7.4.6.jar](https://modrinth.com/mod/1u6JkXh5/version/ByRNkO83) |
 
 ## Só no jogador (17)
 
