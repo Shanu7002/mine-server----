@@ -2,7 +2,7 @@
 name: mine-server
 services:
   minecraft:
-    image: itzg/minecraft-server:latest
+    image: itzg/minecraft-server:0.170.0
     container_name: minecraft
     restart: unless-stopped
     stdin_open: true
