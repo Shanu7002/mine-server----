@@ -71,7 +71,7 @@ try {
         $tinha = Test-Path -Path (Join-Path $destino "pc-do-jogador-*.jar")
         Write-Host "`nTELEMETRIA DO PC (opcional)" -ForegroundColor Cyan
         Write-Host "Enquanto você joga neste servidor, o jogo manda para o painel dos seus amigos:"
-        Write-Host "  temperatura, uso do processador, da placa de vídeo e da memória, FPS e modelo do processador."
+        Write-Host "  temperatura, uso do processador, da placa de vídeo, da memória e do disco do jogo, se está na tomada, FPS e modelo do processador."
         Write-Host "Só com o jogo aberto e só neste servidor. Não vê arquivos, programas, senhas nem o que você faz no PC."
         Write-Host "Para desligar, rode este comando de novo e responda N."
         $padrao = if ($tinha) { "já está ligada; Enter mantém" } else { "Enter = não" }

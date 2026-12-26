@@ -14,6 +14,6 @@ Nada é apagado. O que sai vai para `.minecraft\mods-antigos`, numa pasta com a 
 
 ## Telemetria do PC (opcional)
 
-O instalador pergunta se você quer ligar. Se responder S, o painel mostra aos seus amigos: temperatura, uso do processador, da placa de vídeo e da memória, FPS e modelo do processador.
+O instalador pergunta se você quer ligar. Se responder S, o painel mostra aos seus amigos: temperatura, uso do processador, da placa de vídeo, da memória e do disco do jogo, se está na tomada, FPS e modelo do processador.
 
 Só mede com o jogo aberto e neste servidor. Não vê arquivos, programas, senhas nem o que você faz fora do jogo. Para desligar, rode o comando de novo e responda N.
