@@ -11,7 +11,6 @@ Tudo que é preciso para montar o servidor de novo em qualquer Linux com Docker.
 | `backup.sh` e `restaurar.sh` | Guardam e voltam o servidor inteiro |
 | `guardar-config.sh` | Copia as configurações dos mods para subir aqui |
 | `painel/` | Painel de telemetria |
-| `DISCORD.md` | Como ligar os avisos no Discord |
 | `mods/` e `painel-mod/` | Mod próprio que entrega o ping e o TPS ao painel e salva as estatísticas, e o código dele |
 
 ## Montar ou atualizar
@@ -74,4 +73,4 @@ Na parte de jogadores, abra a aba **Teste**. Dê um nome, escolha todo mundo ou 
 
 ### Avisos no Discord
 
-Entrada, saída, morte, conquista, servidor ligado ou caído, e o resumo dos testes. Veja [DISCORD.md](DISCORD.md).
+Entrada, saída, morte, conquista, servidor ligado ou caído, e o resumo dos testes. Veja a pasta [discord](../discord/README.md).

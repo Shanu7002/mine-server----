@@ -45,6 +45,7 @@ services:
       SERVIDOR: minecraft
     volumes:
       - ./painel:/app:ro
+      - ../discord:/discord:ro
       - ./dados-painel:/dados
       - ${PASTA}:/mundo:ro
       - ${BACKUPS:?rode o instalar.sh}:/backups:ro
