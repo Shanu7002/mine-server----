@@ -1,0 +1,6 @@
+{
+  "backup.30": "Backup at 5 AM. The server will go down for a few minutes, 30 minutes from now.",
+  "backup.15": "Backup in 15 minutes. The server will shut down and come back on its own.",
+  "backup.5": "Backup in 5 minutes. Get somewhere safe.",
+  "backup.sem_espaco": "Backup canceled: the server disk is almost full."
+}

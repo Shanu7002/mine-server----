@@ -42,6 +42,8 @@ public final class Servidor implements DedicatedServerModInitializer {
                     + ",\"cpu\":" + entre(d.usoCpu(), 0, 100) + ",\"gpu\":" + entre(d.usoGpu(), 0, 100)
                     + ",\"mem\":" + entre(d.memUsada(), 0, 4_000_000) + ",\"memt\":" + entre(d.memTotal(), 1, 4_000_000)
                     + ",\"fps\":" + entre(d.fps(), 0, 10_000)
+                    + ",\"disco\":" + entre(d.discoUsado(), 0, 1_000_000) + ",\"discot\":" + entre(d.discoTotal(), 1, 1_000_000)
+                    + ",\"tomada\":" + entre(d.tomada(), 0, 1) + ",\"bateria\":" + entre(d.bateria(), 0, 100)
                     + ",\"nome\":\"" + d.cpu().replaceAll("[^A-Za-z0-9 .()@+-]", "") + "\"}");
             HORAS.entrySet().removeIf(e -> agora - e.getValue() > 60_000);
             LINHAS.keySet().retainAll(HORAS.keySet());

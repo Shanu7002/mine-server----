@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "id": "spawn-exato",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "name": "Spawn exato",
   "description": "Todos nascem no bloco exato do /setworldspawn, mesmo debaixo de teto. E o comando /lobby leva para la.",
   "environment": "server",
   "entrypoints": { "main": ["minhaserver.lobby.Lobby"] },
   "mixins": ["spawn-exato.mixins.json"],
-  "depends": { "minecraft": "~26.3", "fabric-command-api-v2": "*", "fabric-lifecycle-events-v1": "*" }
+  "depends": { "server_translations_api": "*", "minecraft": "~26.3", "fabric-command-api-v2": "*", "fabric-lifecycle-events-v1": "*" }
 }

@@ -1,10 +1,14 @@
 package minhaserver.pc;
 
+import com.sun.jna.Function;
+import com.sun.jna.Memory;
 import com.sun.jna.platform.win32.COM.WbemcliUtil.WmiQuery;
 import com.sun.jna.platform.win32.COM.WbemcliUtil.WmiResult;
+import java.io.File;
 import java.util.concurrent.TimeUnit;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import oshi.SystemInfo;
 import oshi.hardware.CentralProcessor;
@@ -61,9 +65,13 @@ public final class Cliente implements ClientModInitializer {
                 double uso = cpu.getSystemCpuLoadBetweenTicks(antes);
                 antes = cpu.getSystemCpuLoadTicks();
                 if (volta % 3 == 0) nvidia = nvidia();
+                int[] energia = energia();
+                File disco = FabricLoader.getInstance().getGameDir().toAbsolutePath().toFile();
                 long total = mem.getTotal(), livre = mem.getAvailable();
                 Dados d = new Dados(tempCpu(), nvidia[0], uso >= 0 ? (int) Math.round(uso * 100) : -1, nvidia[1],
-                        (int) ((total - livre) >> 20), (int) (total >> 20), fps, nome);
+                        (int) ((total - livre) >> 20), (int) (total >> 20), fps,
+                        (int) ((disco.getTotalSpace() - disco.getUsableSpace()) >> 30), (int) (disco.getTotalSpace() >> 30),
+                        energia[0], energia[1], nome);
                 jogo.execute(() -> mandar(d));
                 erros = 0;
             } catch (InterruptedException e) {
@@ -113,6 +121,19 @@ public final class Cliente implements ClientModInitializer {
         }
         if (maior < 0) semZona = true;
         return maior;
+    }
+
+    /** Se esta na tomada, e a carga da bateria. PC de mesa fica na tomada e sem bateria. */
+    private static int[] energia() {
+        try {
+            if (!System.getProperty("os.name", "").startsWith("Windows")) return new int[] {-1, -1};
+            Memory m = new Memory(12);
+            if (Function.getFunction("kernel32", "GetSystemPowerStatus").invokeInt(new Object[] {m}) == 0) return new int[] {-1, -1};
+            int tomada = m.getByte(0) == 0 || m.getByte(0) == 1 ? m.getByte(0) : -1, carga = m.getByte(2) & 255;
+            return new int[] {tomada, (m.getByte(1) & 128) != 0 || carga > 100 ? -1 : carga};
+        } catch (Throwable e) {
+            return new int[] {-1, -1};
+        }
     }
 
     /** Temperatura e uso da placa de video, pelo programa que vem com o driver da NVIDIA. */

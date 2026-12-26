@@ -11,7 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * A cada 5 segundos grava painel-jogadores.json na pasta do servidor, com quem esta dentro e o ping
+ * A cada 5 segundos grava painel-jogadores.json na pasta do servidor, com quem esta dentro, onde, e o ping
  * que o proprio jogo mede, mais o TPS e o tempo dos ticks desses 5 segundos. A cada 10 segundos, salva as estatisticas desses jogadores, que o jogo so
  * salvaria a cada 5 minutos ou quando a pessoa sai. Um erro aqui nunca derruba o servidor.
  */
@@ -23,6 +23,7 @@ public final class Painel implements ModInitializer {
     @Override
     public void onInitialize() {
         Chat.ligar();
+        Mapa.ligar();
         Thread t = new Thread(this::laco, "Painel do servidor");
         t.setDaemon(true);
         t.start();
@@ -50,6 +51,7 @@ public final class Painel implements ModInitializer {
 
     private static void ler(MinecraftServer servidor, Path pasta, boolean salvar) {
         try {
+            StringBuilder onde = new StringBuilder();
             StringBuilder s = new StringBuilder("{\"t\":").append(System.currentTimeMillis() / 1000).append(",\"jogadores\":{");
             boolean primeiro = true;
             for (Object o : servidor.getPlayerList().getPlayers()) {
@@ -57,10 +59,13 @@ public final class Painel implements ModInitializer {
                 if (salvar) j.getStats().save();
                 if (!primeiro) s.append(',');
                 primeiro = false;
-                s.append('"').append(j.getScoreboardName().replaceAll("[^A-Za-z0-9_]", "")).append("\":")
-                        .append(j.connection == null ? 0 : j.connection.latency());
+                String nome = j.getScoreboardName().replaceAll("[^A-Za-z0-9_]", "");
+                s.append('"').append(nome).append("\":").append(j.connection == null ? 0 : j.connection.latency());
+                onde.append(onde.isEmpty() ? "" : ",").append('"').append(nome).append("\":[\"").append(j.level().dimension().identifier().getPath())
+                        .append("\",").append(j.getBlockX()).append(',').append(j.getBlockY()).append(',').append(j.getBlockZ())
+                        .append(',').append(Math.round(j.getYRot())).append(']');
             }
-            s.append('}').append(ritmo(servidor)).append('}');
+            s.append("},\"onde\":{").append(onde).append('}').append(ritmo(servidor)).append('}');
             Path novo = pasta.resolve("painel-jogadores.json.novo");
             Files.write(novo, s.toString().getBytes(StandardCharsets.UTF_8));
             Files.move(novo, pasta.resolve("painel-jogadores.json"), StandardCopyOption.REPLACE_EXISTING);

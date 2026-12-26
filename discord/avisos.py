@@ -17,7 +17,7 @@ def ligar(memoria, trava_do_painel, evento_do_painel, pasta, salvar_do_painel):
 
 
 WEBHOOK = re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w-]+")
-ICONE = {"entrou": "🟢", "saiu": "⚪", "caiu": "🟠", "morreu": "💀", "avanco": "🏆", "ligou": "✅", "desligou": "🛑"}
+ICONE = {"entrou": "🟢", "saiu": "⚪", "caiu": "🟠", "morreu": "💀", "avanco": "🏆", "chefe": "👹", "ligou": "✅", "desligou": "🛑"}
 JUNTOS, ESPERA = 40, 45      # segundos: quedas do mesmo problema, e quanto esperar antes de avisar uma queda
 
 

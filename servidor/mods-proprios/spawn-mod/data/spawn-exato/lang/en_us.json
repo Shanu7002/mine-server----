@@ -1,0 +1,11 @@
+{
+  "lobby.espere": "Wait %s before using /lobby again.",
+  "lobby.parado": "Stand still for 5 seconds.",
+  "lobby.mexeu": "You moved. /lobby canceled.",
+  "lobby.dano": "You took damage. /lobby canceled.",
+  "lobby.nao_salvou": "Could not save the spot: %s",
+  "lobby.marcado": "Done. /lobby now leads here.",
+  "lobby.nao_apagou": "Could not delete the spot: %s",
+  "lobby.desmarcado": "Done. /lobby leads to the world spawn again.",
+  "lobby.levou": "Teleported %s to the lobby"
+}

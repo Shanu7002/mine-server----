@@ -1,0 +1,11 @@
+{
+  "lobby.espere": "Espere %s para usar o /lobby de novo.",
+  "lobby.parado": "Fique parado por 5 segundos.",
+  "lobby.mexeu": "Você se mexeu. /lobby cancelado.",
+  "lobby.dano": "Você levou dano. /lobby cancelado.",
+  "lobby.nao_salvou": "Não consegui salvar o ponto: %s",
+  "lobby.marcado": "Pronto. Agora o /lobby traz para cá.",
+  "lobby.nao_apagou": "Não consegui apagar o ponto: %s",
+  "lobby.desmarcado": "Pronto. O /lobby volta a levar ao spawn do mundo.",
+  "lobby.levou": "%s foi teleportado para o lobby"
+}

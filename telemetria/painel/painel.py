@@ -5,7 +5,7 @@ Le: o Fabric Exporter (TPS, chunks, entidades), o mod painel-do-servidor (ping),
 comecam e param os testes, que ficam guardados na pasta de dados do painel. Os avisos
 no Discord ficam na pasta discord deste repositorio. Sem ela, o painel funciona igual, so nao avisa.
 """
-import base64, collections, glob, json, os, re, socket, struct, sys, threading, time, urllib.request, uuid, hashlib, zlib
+import base64, collections, datetime, glob, json, os, re, socket, struct, sys, threading, time, urllib.request, uuid, hashlib, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SERVIDOR = os.environ.get("SERVIDOR", "minecraft")
@@ -26,7 +26,8 @@ except ImportError:
 
 trava = threading.Lock()
 estado = {}                       # o que a pagina recebe em /api
-mem = {"hist": [], "eventos": [], "fotos": [], "log": [0, 0], "online": {}, "visto": {}}
+mem = {"hist": [], "eventos": [], "fotos": [], "log": [0, 0], "online": {}, "visto": {},
+       "primeiro": {}, "sessoes": {}, "maquinas": {}}
 
 
 def ler(caminho, padrao=None):
@@ -218,8 +219,9 @@ def backups():
             feitos[os.path.basename(b["arquivo"])] = {"t": b["t"], "ok": bool(b["ok"]), "tamanho": b["tamanho"], "la": False}
         except (ValueError, KeyError, TypeError):
             pass
-    for arq in glob.glob(os.path.join(BACKUPS, "minecraft-*.tar.gz")) + \
-            glob.glob(os.path.join(BACKUPS, "automaticos", "automatico-*.tar.gz")):
+    # Qualquer arquivo compactado conta, para aparecer tambem o que foi feito a mao com outro nome.
+    for arq in [a for pasta in (BACKUPS, os.path.join(BACKUPS, "automaticos")) for a in glob.glob(os.path.join(pasta, "*"))
+                if a.endswith((".tar.gz", ".tgz", ".tar", ".zip"))]:
         nome = os.path.basename(arq)
         try:
             st = os.stat(arq)
@@ -236,6 +238,13 @@ def backups():
             "sumiram": sum(b["ok"] and not b["la"] for b in lista)}
 
 
+def rodou_backup():
+    """Quando o agendamento deu sinal de vida pela ultima vez, e a ultima linha que ele escreveu."""
+    arq = os.path.join(DADOS, "backup-automatico.log")
+    linhas = (ler(arq) or "").strip().splitlines()
+    return {"t": int(os.stat(arq).st_mtime), "texto": linhas[-1][:200]} if linhas else None
+
+
 # ---------- jogadores ----------
 def offline(nome):
     b = bytearray(hashlib.md5(("OfflinePlayer:" + nome).encode()).digest())
@@ -244,20 +253,36 @@ def offline(nome):
     return str(uuid.UUID(bytes=bytes(b)))
 
 
-def estatisticas():
+NUMEROS = {   # nome na ficha do jogador: estatisticas do jogo que entram na soma
+    "correu": ["sprint_one_cm"], "nadou": ["swim_one_cm", "walk_under_water_one_cm", "walk_on_water_one_cm"], "voou": ["aviate_one_cm"],
+    "montou": ["horse_one_cm", "pig_one_cm", "strider_one_cm", "happy_ghast_one_cm", "nautilus_one_cm"],
+    "pulos": ["jump"], "bateu": ["damage_dealt"], "apanhou": ["damage_taken"], "matou_jogador": ["player_kills"], "criou": ["animals_bred"],
+    "pescou": ["fish_caught"], "encantou": ["enchant_item"], "negociou": ["traded_with_villager"], "dormiu": ["sleep_in_bed"],
+    "baus": ["open_chest", "open_barrel", "open_enderchest", "open_shulker_box"]}
+
+
+def nomes_dos_jogadores():
     nomes = {}
     for x in ler_json(os.path.join(MUNDO, "usercache.json"), []):
         if isinstance(x, dict) and x.get("uuid") and x.get("name"):
             nomes[x["uuid"]] = x["name"]
     for n in mem["visto"]:
         nomes.setdefault(offline(n), n)
+    return nomes
+
+
+def dos_jogadores(tipo):
+    """{nome: arquivo} de stats ou advancements. O caminho mudou entre versoes do jogo, entao procura nos dois."""
+    nomes, base = nomes_dos_jogadores(), glob.escape(pasta_mundo())
+    achou = glob.glob(base + "/" + tipo + "/*.json") + glob.glob(base + "/players/" + tipo + "/*.json")
+    return {nomes[os.path.basename(f)[:-5]]: f for f in achou if os.path.basename(f)[:-5] in nomes}
+
+
+def estatisticas():
     s = {}
-    mundo = pasta_mundo()
-    # O caminho mudou entre versoes do jogo, entao procura nos dois.
-    for f in glob.glob(glob.escape(mundo) + "/stats/*.json") + glob.glob(glob.escape(mundo) + "/players/stats/*.json"):
-        nome = nomes.get(os.path.basename(f)[:-5])
+    for nome, f in dos_jogadores("stats").items():
         d = ler_json(f, {}).get("stats", {})
-        if not nome or not d:
+        if not d:
             continue
         c = d.get("minecraft:custom", {})
         minerou = d.get("minecraft:mined", {})
@@ -269,8 +294,53 @@ def estatisticas():
             "diamantes": minerou.get("minecraft:diamond_ore", 0) + minerou.get("minecraft:deepslate_diamond_ore", 0),
             "mobs": c.get("minecraft:mob_kills", 0),
             "mortes": c.get("minecraft:deaths", 0),
+            "fabricou": sum(d.get("minecraft:crafted", {}).values()),
         }
+        for k, quais in NUMEROS.items():
+            v = sum(c.get("minecraft:" + q, 0) for q in quais)
+            s[nome][k] = v // 100 if quais[0].endswith("_one_cm") else v // 10 if quais[0].startswith("damage") else v
     return s
+
+
+def primeira_vez(nome, arquivo):
+    """A data da primeira conquista ou receita, que o jogo da logo nos primeiros minutos."""
+    t = mem["primeiro"].get(nome)
+    for q in re.findall(r'"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d [+-]\d{4})"', ler(arquivo, "") if arquivo else ""):
+        v = int(datetime.datetime.strptime(q, "%Y-%m-%d %H:%M:%S %z").timestamp())
+        t = min(t or v, v)
+    return t
+
+
+def tarefas():
+    """Os niveis do mod titulos. A lista vem dele: tarefa nova aparece aqui sozinha."""
+    d = ler_json(os.path.join(pasta_mundo(), "titulos.json"), {})
+    if not isinstance(d, dict) or not isinstance(d.get("tarefas"), list):
+        return [], {}
+    nomes = nomes_dos_jogadores()
+    return d["tarefas"], {f.get("nick") or nomes.get(u): {"niveis": f.get("niveis") or {}, "feito": f.get("feito") or {}}
+                          for u, f in (d.get("jogadores") or {}).items() if isinstance(f, dict) and (f.get("nick") or nomes.get(u))}
+
+
+def ficha(nome):
+    """Tudo de um jogador, para o perfil."""
+    d = ler_json(dos_jogadores("stats").get(nome, ""), {}).get("stats", {})
+    maiores = lambda g, n=8: sorted(((k.split(":")[-1], v) for k, v in d.get("minecraft:" + g, {}).items() if v), key=lambda x: -x[1])[:n]
+    sessoes = mem["sessoes"].get(nome, [])
+    with trava_chunks:
+        meus = {dim: sum(b.bit_count() for b in rs.values()) for dim, rs in andados.get(nome, {}).items()}
+        juntos = {}
+        for rs in andados.values():
+            for dim, r in rs.items():
+                for k, b in r.items():
+                    juntos.setdefault(dim, {})[k] = juntos.get(dim, {}).get(k, 0) | b
+    for dim, rs in list(mapa.items()):
+        for k, r in list(rs.items()):
+            juntos.setdefault(dim, {})[k] = juntos.get(dim, {}).get(k, 0) | r["e"]
+    return {"nome": nome, "primeira": primeira_vez(nome, dos_jogadores("advancements").get(nome)),
+            "sessoes": sessoes[-10:][::-1], "conta_desde": mem.get("conta_desde"),
+            "chunks": meus, "chunks_todos": {dim: sum(b.bit_count() for b in rs.values()) for dim, rs in juntos.items()},
+            "maquina": mem["maquinas"].get(nome),
+            "minerou": maiores("mined"), "matou": maiores("killed"), "morreu": maiores("killed_by", 5), "fabricou": maiores("crafted"), "usou": maiores("used")}
 
 
 def de_24h(total):
@@ -286,12 +356,17 @@ def de_24h(total):
                 velho = {}
             d = dia.setdefault(nome, dict.fromkeys(s, 0))
             for k, v in s.items():
-                d[k] += max(0, v - velho.get(k, 0))
+                if k in velho or not velho:       # numero que o painel ainda nao guardava na foto antiga nao conta
+                    d[k] = d.get(k, 0) + max(0, v - velho.get(k, 0))
             antes[nome] = s
     return dia
 
 
 REGISTRO = re.compile(r"^\[(?:\S+ )?(\d\d):(\d\d):(\d\d)(?:\.\d+)?\] \[[^\]]*\](?: \[[^\]]*\])?: (?:System chat: )?(.*)$")
+TITULO = re.compile(r"(?:^|(?<= by ))\[[^\]]{1,30}\] (?=\w{2,16}\b)")     # o "[Miner] " que o mod titulos poe antes do nick
+CHEFE = re.compile(r"^Boss level (\d): ([\w ]+?) (?:(appeared) at X (-?\d+), Z (-?\d+)\. .*|was (defeated) by (.+)!|(went) away\.|(died)\.)$")    # do mod titulos
+CHEFES = {"Rotten King": "Rei Podre", "Storm Archer": "Arqueiro da Tormenta", "Phantom Spider": "Aranha Fantasma",
+          "Executioner": "Carrasco", "Warlord": "Senhor da Guerra"}
 ENTROU = re.compile(r"^(\w{2,16})(?: \(formerly known as \w+\))? joined the game$")
 SAIU = re.compile(r"^(\w{2,16}) left the game$")
 CAIU = re.compile(r"^(\w{2,16}) lost connection: (.*)$")
@@ -346,7 +421,7 @@ def ler_log():
         quando = time.mktime((hoje.tm_year, hoje.tm_mon, hoje.tm_mday, int(r[1]), int(r[2]), int(r[3]), 0, 0, -1))
         if quando > agora + 120:
             quando -= DIA
-        t = r[4].strip()
+        t = TITULO.sub("", r[4].strip())
 
         def anota(tipo, nome, texto):
             evento(tipo, nome, texto, quando)
@@ -377,6 +452,12 @@ def ler_log():
             mem["online"].clear()
             liga = t.startswith("Done (")
             anota("ligou" if liga else "desligou", None, "Servidor ligado" if liga else "Servidor desligado")
+            continue
+        m = CHEFE.match(t)
+        if m:
+            quem = f"{CHEFES.get(m[2], m[2])}, nível {m[1]},"
+            anota("chefe", None, f"{quem} apareceu em X {m[4]}, Z {m[5]}" if m[3] else f"{quem} foi derrotado por {m[7]}" if m[6]
+                  else f"{quem} foi embora" if m[8] else f"{quem} morreu")
             continue
         m = AVANCO.match(t)
         if m and m[1] in mem["visto"]:
@@ -698,9 +779,65 @@ def laco_mapa():
         time.sleep(120)
 
 
+# ---------- mapa desenhado ----------
+RAIO = 8                                   # chunks em volta do jogador, o mesmo do mod que desenha
+andados, trava_chunks = {}, threading.Lock()   # {jogador: {dimensao: {"x,z" da regiao: bits dos chunks}}}
+
+
+def andou(onde):
+    """Marca por onde cada um passou. Comeca a contar quando esta versao do painel entra no ar."""
+    with trava_chunks:
+        for nome, (dim, x, _, z, *_) in onde.items():
+            cx, cz = x >> 4, z >> 4
+            if ultimo_chunk.get(nome) == (dim, cx, cz):
+                continue
+            ultimo_chunk[nome] = dim, cx, cz
+            meu = andados.setdefault(nome, {}).setdefault(dim, {})
+            for a in range(-RAIO, RAIO + 1):
+                for b in range(-RAIO, RAIO + 1):
+                    if a * a + b * b <= RAIO * RAIO + 4:
+                        k = "%d,%d" % (cx + a >> 5, cz + b >> 5)
+                        meu[k] = meu.get(k, 0) | 1 << (cz + b & 31) * 32 + (cx + a & 31)
+
+
+ultimo_chunk = {}
+
+
+def guardar_andados(ler_antes=False):
+    arq = os.path.join(DADOS, "andados.json")
+    with trava_chunks:
+        if ler_antes:
+            for n, ds in ler_json(arq, {}).items():
+                andados[n] = {d: {k: int(b, 16) for k, b in rs.items()} for d, rs in ds.items()}
+            return
+        texto = json.dumps({n: {d: {k: "%x" % b for k, b in rs.items()} for d, rs in ds.items()} for n, ds in andados.items()})
+    with open(arq + ".novo", "w") as f:
+        f.write(texto)
+    os.replace(arq + ".novo", arq)
+
+
+def folhas():
+    """Que pedacos do mapa ja estao desenhados e quando mudaram. Cada folha tem 512 por 512 blocos."""
+    base = os.path.join(pasta_mundo(), "painel-mapa")
+    achou = {}
+    for f in glob.glob(os.path.join(glob.escape(base), "*", "*.gz")):
+        m = re.fullmatch(r"(-?\d+\.-?\d+)\.gz", os.path.basename(f))
+        if m:
+            achou.setdefault(os.path.basename(os.path.dirname(f)), {})[m[1]] = int(os.stat(f).st_mtime)
+    return {"cores": ler_json(os.path.join(base, "cores.json"), []), "folhas": achou}
+
+
 def mapa_pagina():
     """Dois numeros em hexadecimal por regiao: chunks explorados e chunks gerados."""
-    return {d: {k: ["%x" % r["e"], "%x" % r["g"]] for k, r in list(rs.items()) if r["g"]} for d, rs in list(mapa.items())}
+    tudo = {d: {k: [r["e"], r["g"]] for k, r in list(rs.items()) if r["g"]} for d, rs in list(mapa.items())}
+    with trava_chunks:                     # o jogo demora a salvar; por onde o painel viu alguem passar ja conta
+        for ds in andados.values():
+            for d, rs in ds.items():
+                for k, b in rs.items():
+                    r = tudo.setdefault(d, {}).setdefault(k, [0, 0])
+                    r[0] |= b
+                    r[1] |= b
+    return {d: {k: ["%x" % e, "%x" % g] for k, (e, g) in rs.items()} for d, rs in tudo.items()}
 
 
 # ---------- coleta ----------
@@ -719,18 +856,34 @@ def ciclo(cont):
         for nome in pings or {}:
             mem["online"].setdefault(nome, {"desde": agora})
             mem["visto"][nome] = agora
+            mem["primeiro"].setdefault(nome, agora)
+            idas = mem["sessoes"].setdefault(nome, [])
+            if idas and agora - idas[-1][1] < 60:      # o painel reiniciou no meio, ou a pessoa caiu e voltou
+                idas[-1][1] = agora
+            else:
+                idas.append([agora, agora])
+                del idas[:-60]
+        onde = mod.get("onde") if isinstance(mod.get("onde"), dict) else {}
+        if onde:
+            mem.setdefault("conta_desde", agora)
+            andou(onde)
         if cont % 2 == 0:
+            ciclo.tarefas, ciclo.niveis = tarefas()
             ciclo.total = estatisticas()
             if ciclo.total and (not mem["fotos"] or agora - mem["fotos"][-1]["t"] >= 1800):
                 mem["fotos"].append({"t": agora, "s": ciclo.total})
             while len(mem["fotos"]) > 1 and mem["fotos"][0]["t"] < agora - DIA:
                 mem["fotos"].pop(0)
         if cont % 12 == 0:
-            mem["hist"].append([agora, j.get("jogando", 0) if j["ligado"] else None, j.get("tick"), j.get("tps"),
+            # No primeiro minuto e meio depois de abrir, o jogo ainda esta carregando: TPS e tick nao dizem nada.
+            abriu = j.get("desde") and agora - j["desde"] < 90
+            mem["hist"].append([agora, j.get("jogando", 0) if j["ligado"] else None, None if abriu else j.get("tick"),
+                                None if abriu or j.get("tps") is None else min(20, j["tps"]),
                                 sum(j["chunks"].values()) if j.get("chunks") else None, pc.get("cpu"),
                                 j.get("mem") and round(j["mem"] / 2**30, 2)])
             mem["hist"] = [h for h in mem["hist"] if h[0] > agora - DIA]
             salvar()
+            guardar_andados()
             if testes["atual"]:
                 salvar_testes()
         copia = backups()
@@ -745,6 +898,7 @@ def ciclo(cont):
             print("Erro no teste:", repr(e))
         dia = de_24h(ciclo.total)
         maquinas = pcs() if j["ligado"] else {}
+        mem["maquinas"].update(maquinas)
         jogadores = []
         for nome in sorted(set(ciclo.total) | set(mem["online"]) | set(mem["visto"])):
             on = mem["online"].get(nome)
@@ -753,16 +907,18 @@ def ciclo(cont):
                 # O jogo mede a cada 15 segundos. Zero quer dizer que ainda nao mediu.
                 "ping": ((pings or {}).get(nome) or None) if on else None,
                 "maquina": maquinas.get(nome) if on else None, "skin": skins.get(nome),
+                "onde": onde.get(nome) if on else None, "tarefas": ciclo.niveis.get(nome),
                 "total": ciclo.total.get(nome), "dia": dia.get(nome)})
         novo = {"agora": agora, "jogo": j, "pc": pc, "mundo": ciclo.mundo, "jogadores": jogadores,
-                "eventos": mem["eventos"][::-1][:60], "hist": mem["hist"],
+                "eventos": mem["eventos"][::-1], "hist": mem["hist"],
                 "desde_foto": mem["fotos"][0]["t"] if mem["fotos"] else None,
+                "tarefas": ciclo.tarefas, "backup_log": rodou_backup(),
                 "backup": copia, "teste": testes_pagina()}
         estado.clear()
         estado.update(novo)
 
 
-ciclo.total, ciclo.mundo = {}, None
+ciclo.total, ciclo.mundo, ciclo.tarefas, ciclo.niveis = {}, None, [], {}
 
 
 def laco():
@@ -798,6 +954,21 @@ class Pagina(BaseHTTPRequestHandler):
             tipo = "application/json"
         elif caminho == "/api/mapa":
             corpo = json.dumps(mapa_pagina()).encode()
+            tipo = "application/json"
+        elif caminho == "/api/folhas":
+            corpo = json.dumps(folhas()).encode()
+            tipo = "application/json"
+        elif re.fullmatch(r"/api/folha/[a-z0-9_]{1,60}/-?\d{1,5}\.-?\d{1,5}", caminho):
+            try:
+                with open(os.path.join(pasta_mundo(), "painel-mapa", *caminho.split("/")[3:]) + ".gz", "rb") as f:
+                    corpo = f.read()
+            except OSError:
+                self.send_error(404)
+                return
+            tipo = "application/gzip"
+        elif re.fullmatch(r"/api/jogador/\w{1,20}", caminho):
+            with trava:
+                corpo = json.dumps(ficha(caminho[13:])).encode()
             tipo = "application/json"
         elif caminho == "/api/chat":
             depois = re.search(r"[?&]depois=(\d{1,12})(?:&|$)", self.path)
@@ -851,6 +1022,8 @@ class Pagina(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     mem.update(ler_json(os.path.join(DADOS, "painel.json"), {}))
+    mem["eventos"] = [e for i, e in enumerate(mem["eventos"]) if e not in mem["eventos"][:i]]     # repetidos de versoes antigas
+    guardar_andados(True)
     testes.update(ler_json(os.path.join(DADOS, "testes.json"), {}))
     if avisos:
         avisos.ligar(mem, trava, evento, DADOS, salvar)

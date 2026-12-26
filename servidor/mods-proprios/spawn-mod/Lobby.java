@@ -30,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
  * /lobby, para todos: leva ao ponto marcado com /lobby set (so op) ou, sem marca, ao bloco do
  * /setworldspawn. Tem que ficar parado 5 segundos sem levar dano, para nao
  * servir de fuga no meio da briga, e so da para usar de novo depois de 5 minutos.
+ * Os textos ficam em data/spawn-exato/lang: cada jogador ve no idioma do jogo dele.
  */
 public final class Lobby implements ModInitializer {
     private static final int ESPERA = 5 * 20;
@@ -74,10 +75,10 @@ public final class Lobby implements ModInitializer {
         long falta = USOU.getOrDefault(j.getUUID(), 0L) + DESCANSO - System.currentTimeMillis();
         if (falta > 0) {
             long s = (falta + 999) / 1000;
-            dizer(j, "Wait " + (s >= 60 ? s / 60 + " min " + s % 60 + " s" : s + " s") + " before using /lobby again.", ChatFormatting.RED);
+            dizer(j, "lobby.espere", ChatFormatting.RED, s >= 60 ? s / 60 + " min " + s % 60 + " s" : s + " s");
             return 0;
         }
-        if (PEDIDOS.putIfAbsent(j.getUUID(), new Pedido(j)) == null) dizer(j, "Stand still for 5 seconds.", ChatFormatting.GOLD);
+        if (PEDIDOS.putIfAbsent(j.getUUID(), new Pedido(j)) == null) dizer(j, "lobby.parado", ChatFormatting.GOLD);
         return 1;
     }
 
@@ -88,11 +89,11 @@ public final class Lobby implements ModInitializer {
             Pedido p = e.getValue();
             if (j == null || !j.isAlive()) return true;
             if (j.level() != p.mundo || j.position().distanceToSqr(p.onde) > 0.25) {
-                dizer(j, "You moved. /lobby canceled.", ChatFormatting.RED);
+                dizer(j, "lobby.mexeu", ChatFormatting.RED);
                 return true;
             }
             if (j.getHealth() < p.vida) {
-                dizer(j, "You took damage. /lobby canceled.", ChatFormatting.RED);
+                dizer(j, "lobby.dano", ChatFormatting.RED);
                 return true;
             }
             p.vida = j.getHealth();
@@ -114,11 +115,11 @@ public final class Lobby implements ModInitializer {
         try (Writer w = Files.newBufferedWriter(arquivo)) {
             t.store(w, null);
         } catch (IOException e) {
-            dizer(j, "Could not save the spot: " + e.getMessage(), ChatFormatting.RED);
+            dizer(j, "lobby.nao_salvou", ChatFormatting.RED, "" + e.getMessage());
             return 0;
         }
         marcado = p;
-        dizer(j, "Done. /lobby now leads here.", ChatFormatting.GREEN);
+        dizer(j, "lobby.marcado", ChatFormatting.GREEN);
         return 1;
     }
 
@@ -126,11 +127,11 @@ public final class Lobby implements ModInitializer {
         try {
             Files.deleteIfExists(arquivo);
         } catch (IOException e) {
-            c.sendFailure(Component.literal("Could not delete the spot: " + e.getMessage()));
+            c.sendFailure(Component.translatable("lobby.nao_apagou", "" + e.getMessage()));
             return 0;
         }
         marcado = null;
-        c.sendSuccess(() -> Component.literal("Done. /lobby leads to the world spawn again."), false);
+        c.sendSuccess(() -> Component.translatable("lobby.desmarcado"), false);
         return 1;
     }
 
@@ -170,10 +171,10 @@ public final class Lobby implements ModInitializer {
     private static void chegou(ServerPlayer j) {
         j.resetFallDistance();
         USOU.put(j.getUUID(), System.currentTimeMillis());
-        j.createCommandSourceStack().sendSuccess(() -> Component.literal("Teleported " + j.getScoreboardName() + " to the lobby"), true);
+        j.createCommandSourceStack().sendSuccess(() -> Component.translatable("lobby.levou", j.getScoreboardName()), true);
     }
 
-    private static void dizer(ServerPlayer j, String texto, ChatFormatting cor) {
-        j.sendSystemMessage(Component.literal(texto).withStyle(cor));
+    private static void dizer(ServerPlayer j, String chave, ChatFormatting cor, Object... partes) {
+        j.sendSystemMessage(Component.translatable(chave, partes).withStyle(cor));
     }
 }
