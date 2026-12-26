@@ -34,7 +34,9 @@ Ficam no notebook, em `~/mine/backups-minecraft`. O jogo desliga enquanto copia.
 
 ### Idioma
 
-As mensagens dos nossos mods, os avisos de backup e as do SkinRestorer saem em inglês para todos. Os textos do próprio Minecraft (itens, conquistas, respostas de comandos) seguem o idioma escolhido em cada PC: em **Options > Language**, use **English (US)**.
+Cada jogador vê o jogo, os nossos mods e os avisos de backup no idioma que escolheu em **Options > Language**. Os nossos textos existem em inglês e em português do Brasil. Em qualquer outro idioma, saem em inglês. Só as mensagens do SkinRestorer ficam em inglês para todos.
+
+Os textos ficam na pasta `data/.../lang` de cada mod nosso. Quem traduz é a Server Translations API, que vem dentro do Universal Graves: sem ele, os nossos mods não abrem.
 
 ### Spawn no bloco exato
 
@@ -43,6 +45,44 @@ Fora do modo aventura, o jogo ignora a altura do `/setworldspawn` e põe a pesso
 ### Comando /lobby
 
 Qualquer jogador usa, sem op. Precisa ficar 5 segundos parado e sem levar dano, e só dá para usar de novo depois de 5 minutos. Leva ao bloco do `/setworldspawn`. Para levar a outro ponto, vá até ele com op e use `/lobby set`. O `/lobby unset` volta ao spawn.
+
+### Tarefas, recompensas e tag
+
+São 18 caminhos, cada um com 5 níveis: Andarilho, Nadador, Aviador, Minerador, Exterminador, Caçador de Chefes, Fazendeiro, Imortal, Pescador, Lenhador, Arqueiro, Construtor, Explorador, Cavaleiro, Comerciante, Encantador, Gourmet e Desafiante. Cada nível dá uma recompensa mais forte.
+
+- `/tasks`: mostra os níveis, o progresso e se a recompensa já foi retirada, em qualquer lugar.
+- `/badge`: escolhe a tag ao lado do nick, a qualquer hora. O número acompanha o nível atual.
+- **Altar do lobby:** só nele se pega recompensa. Com op, fique onde ele deve ficar e use `/tasks altar set`. Para tirar, `/tasks altar unset`.
+- **Mercador do lobby:** vende itens raros para quem está com a Runa de Comércio, com limite por dia. Com op, `/tasks merchant set` e `/tasks merchant unset`.
+
+Toda recompensa é um item: ferramenta, armadura ou runa. A runa dá o efeito a quem estiver com ela no inventário. Dá para usar quantas quiser ao mesmo tempo, mas duas do mesmo tipo não somam: vale a de maior nível.
+
+Nenhum item tem dono: dá para dar, emprestar e guardar. Cada nível é entregue uma vez só por jogador, e os itens dos níveis anteriores continuam existindo. Não existe segunda via: item perdido ou destruído não volta.
+
+Chefe conta para quem tirou pelo menos 5% da vida dele.
+
+Fica tudo em `titulos.json`, dentro do mundo: mundo novo começa do zero. As metas e os itens ficam em `mods-proprios/titulos-mod/Caminho.java`.
+
+### Chefes de evento
+
+A cada hora com alguém jogando, um chefe de nível 1 a 5 aparece num ponto do mapa, com aviso no chat e no Discord. O primeiro vem 20 minutos depois de o servidor ligar. Nasce até 3.000 blocos do spawn, entre 300 e 1.200 blocos de um jogador, e longe do lobby, das camas e de terreno já usado.
+
+Ele fica parado até alguém chegar a 150 blocos ou até levar qualquer dano. Se ninguém estiver a 150 blocos por 10 minutos, vai embora. Nenhum golpe quebra bloco. A força depende só do nível. Quem tirou pelo menos 5% da vida ganha os pontos de Desafiante e a sua própria janela de recompensas, que abre na tela quando o chefe morre. O que não for pego cai no chão ao fechar. Quem estiver morto ou fora do servidor recebe quando voltar.
+
+O primeiro item da janela é sempre o do chefe, no nível dele, e só se consegue assim. Os outros são sorteados, e melhoram com o nível.
+
+| Chefe | Item | Efeito |
+| --- | --- | --- |
+| Rei Podre | Coroa do Rei Podre | Mobs ignoram quem veste, até serem atacados: zumbis, depois esqueletos, phantoms, aranhas e creepers, um grupo por nível |
+| Arqueiro da Tormenta | Arco da Tormenta | A flecha chama um raio no alvo, sem fogo |
+| Aranha Fantasma | Adaga Fantasma | O clique direito teleporta para a frente |
+| Carrasco | Foice do Carrasco | Mata na hora o monstro com pouca vida. Não vale para chefes |
+| Senhor da Guerra | Machado de Guerra | O clique direito dá força ao grupo em volta |
+
+- `/boss`: mostra onde está o chefe, para qualquer jogador.
+- `/boss spawn NÍVEL` e `/boss remove`: só op, para testar. Dá para escolher o tipo no fim do primeiro.
+
+Tempos, vida, dano e prêmios ficam no começo de `mods-proprios/titulos-mod/Invasor.java`.
 
 ### Skins do grupo
 
