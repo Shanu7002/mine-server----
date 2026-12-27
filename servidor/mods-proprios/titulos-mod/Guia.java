@@ -81,6 +81,9 @@ final class Guia {
                 .then(Commands.literal("book").executes(c -> livro(c.getSource().getPlayerOrException())))
                 .then(Commands.argument("page", StringArgumentType.word()).executes(c -> abrir(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "page"))))));
         ServerPlayConnectionEvents.JOIN.register((conexao, envia, s) -> {
+            conexao.player.sendSystemMessage(Component.translatable("titulos.boas_vindas", conexao.player.getName(),
+                Component.literal("/guide").withStyle(ChatFormatting.AQUA), Component.literal("/tasks").withStyle(ChatFormatting.AQUA),
+                Component.literal("/runes").withStyle(ChatFormatting.AQUA)).withStyle(ChatFormatting.GOLD));
             Ficha f = Ficha.de(conexao.player.getUUID());
             if (f.guia) return;
             f.guia = true;

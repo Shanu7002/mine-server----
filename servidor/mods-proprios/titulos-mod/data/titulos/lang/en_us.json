@@ -419,5 +419,6 @@
   "titulos.guia.chefe.gelatin_king.dica": "Leave the circle before it lands, and strike while it is on the ground.",
   "titulos.guia.chefe.sand_pharaoh": "Calls guards, and while one is alive nothing hurts it. Also creates quicksand.",
   "titulos.guia.chefe.sand_pharaoh.dica": "Kill the guards first. They vanish on their own after 20 seconds, if you can hold out.",
+  "titulos.boas_vindas": "Welcome, %s! %s opens the guide, %s shows your tasks and %s stores your runes.",
   "titulos.nivel_definido": "%s is now at level %s of 5 in %s."
 }

@@ -419,5 +419,6 @@
   "titulos.guia.chefe.gelatin_king.dica": "Saia do círculo antes de ele cair e bata quando ele estiver no chão.",
   "titulos.guia.chefe.sand_pharaoh": "Chama guardas, e enquanto um estiver vivo nada machuca ele. Também cria areia movediça.",
   "titulos.guia.chefe.sand_pharaoh.dica": "Mate os guardas primeiro. Eles somem sozinhos depois de 20 segundos, se vocês aguentarem.",
+  "titulos.boas_vindas": "Bem-vindo, %s! %s abre o guia, %s mostra suas tarefas e %s guarda suas runas.",
   "titulos.nivel_definido": "%s agora está no nível %s de 5 em %s."
 }
