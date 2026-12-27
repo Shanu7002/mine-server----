@@ -21,7 +21,8 @@ import net.minecraft.world.item.component.ItemLore;
 
 /** Um bau de mentira, com as linhas que precisar: nada entra nem sai dele, e cada clique vira uma acao. */
 abstract class Tela extends ChestMenu {
-    private static final List<MenuType<?>> TIPOS = List.of(MenuType.GENERIC_9x1, MenuType.GENERIC_9x2, MenuType.GENERIC_9x3);
+    private static final List<MenuType<?>> TIPOS = List.of(MenuType.GENERIC_9x1, MenuType.GENERIC_9x2, MenuType.GENERIC_9x3,
+            MenuType.GENERIC_9x4, MenuType.GENERIC_9x5, MenuType.GENERIC_9x6);
 
     final SimpleContainer itens;
     final ServerPlayer dono;

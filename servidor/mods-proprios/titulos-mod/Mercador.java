@@ -2,71 +2,108 @@ package minhaserver.titulos;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
+import java.util.Map;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.trading.ItemCost;
-import net.minecraft.world.item.trading.Merchant;
-import net.minecraft.world.item.trading.MerchantOffer;
-import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 
-/**
- * O mercador do lobby: so vende para quem esta com a runa do Comerciante, e libera coisas mais raras a cada nivel.
- * Tudo caro e com limite por dia, para nao virar atalho. /tasks merchant set poe onde o op estiver.
- */
 final class Mercador {
     private static final String MARCA = "titulos_mercador";
+    private static final int COLUNAS = 9, POR_TELA = 12, BARRA = 9, SALDO = 45, ABAS = 47;
 
-    /** Item de mod que nao estiver instalado e pulado. */
-    private record Oferta(int nivel, String item, int quantos, Item paga, int custo, String maisPaga, int maisCusto, int porDia) {
-        Oferta(int nivel, String item, int quantos, Item paga, int custo, int porDia) {
-            this(nivel, item, quantos, paga, custo, null, 0, porDia);
-        }
-    }
+    private static final int[] MINIMO_NAS_TAREFAS = {0, 1, 2, 3, 4};
 
-    private static final List<Oferta> OFERTAS = List.of(
-            new Oferta(1, "minecraft:golden_carrot", 16, Items.EMERALD, 12, 4),
-            new Oferta(1, "minecraft:ender_pearl", 4, Items.EMERALD, 16, 4),
-            new Oferta(1, "waystones:warp_scroll", 3, Items.EMERALD, 16, 2),
-            new Oferta(2, "minecraft:experience_bottle", 16, Items.EMERALD_BLOCK, 3, 4),
-            new Oferta(2, "minecraft:blaze_rod", 4, Items.EMERALD_BLOCK, 2, 4),
-            new Oferta(2, "ironchest:gold_chest", 1, Items.EMERALD_BLOCK, 4, 2),
-            new Oferta(3, "minecraft:shulker_shell", 2, Items.EMERALD_BLOCK, 16, 2),
-            new Oferta(3, "waystones:warp_stone", 1, Items.EMERALD_BLOCK, 24, 1),
-            new Oferta(3, "ironchest:diamond_chest", 1, Items.EMERALD_BLOCK, 10, 2),
-            new Oferta(3, "minecraft:wither_skeleton_skull", 1, Items.EMERALD_BLOCK, 32, 1),
-            new Oferta(4, "minecraft:totem_of_undying", 1, Items.EMERALD_BLOCK, 32, 1),
-            new Oferta(4, "minecraft:netherite_scrap", 1, Items.EMERALD_BLOCK, 24, "minecraft:diamond", 4, 2),
-            new Oferta(4, "advancednetherite:netherite_iron_ingot", 1, Items.EMERALD_BLOCK, 40, "minecraft:netherite_ingot", 1, 1),
-            new Oferta(5, "minecraft:enchanted_golden_apple", 1, Items.EMERALD_BLOCK, 48, "minecraft:diamond_block", 4, 1),
-            new Oferta(5, "advancednetherite:netherite_diamond_ingot", 1, Items.EMERALD_BLOCK, 64, "minecraft:netherite_ingot", 2, 1),
-            new Oferta(5, "minecraft:nether_star", 1, Items.EMERALD_BLOCK, 64, "minecraft:diamond_block", 16, 1));
+    /** Preco em esmeraldas. Acima de 64, multiplo de 9, porque a tela mostra em blocos. O item "@nome nivel" e livro encantado. */
+    private record Oferta(String item, int quantos, int preco, int porDia) {}
+
+    private static final List<List<Oferta>> OFERTAS = List.of(
+            List.of(new Oferta("experience_bottle", 8, 12, 4),
+                    new Oferta("cobweb", 8, 8, 2),
+                    new Oferta("nautilus_shell", 2, 12, 2),
+                    new Oferta("phantom_membrane", 4, 10, 2),
+                    new Oferta("turtle_scute", 2, 12, 2),
+                    new Oferta("sponge", 2, 16, 2),
+                    new Oferta("bell", 1, 16, 1),
+                    new Oferta("golden_horse_armor", 1, 14, 1),
+                    new Oferta("trial_key", 1, 16, 2),
+                    new Oferta("music_disc_13", 1, 16, 1),
+                    new Oferta("music_disc_cat", 1, 16, 1)),
+            List.of(new Oferta("breeze_rod", 2, 20, 2),
+                    new Oferta("ghast_tear", 2, 20, 2),
+                    new Oferta("diamond", 4, 24, 2),
+                    new Oferta("echo_shard", 2, 28, 2),
+                    new Oferta("diamond_horse_armor", 1, 28, 1),
+                    new Oferta("heart_of_the_sea", 1, 40, 1),
+                    new Oferta("sniffer_egg", 1, 32, 1),
+                    new Oferta("creeper_head", 1, 32, 1),
+                    new Oferta("wayfinder_armor_trim_smithing_template", 1, 36, 1),
+                    new Oferta("friendsandfoes:music_disc_around_the_corner", 1, 24, 1),
+                    new Oferta("@soul_speed 2", 1, 36, 1)),
+            List.of(new Oferta("shulker_shell", 2, 48, 2),
+                    new Oferta("ominous_trial_key", 1, 40, 2),
+                    new Oferta("wither_skeleton_skull", 1, 56, 1),
+                    new Oferta("netherite_scrap", 1, 48, 2),
+                    new Oferta("friendsandfoes:wildfire_crown_fragment", 1, 48, 1),
+                    new Oferta("friendsandfoes:totem_of_freezing", 1, 48, 1),
+                    new Oferta("friendsandfoes:totem_of_illusion", 1, 48, 1),
+                    new Oferta("eye_armor_trim_smithing_template", 1, 48, 1),
+                    new Oferta("music_disc_otherside", 1, 40, 1),
+                    new Oferta("music_disc_pigstep", 1, 48, 1),
+                    new Oferta("@mending 1", 1, 56, 1),
+                    new Oferta("@soul_speed 3", 1, 60, 1)),
+            List.of(new Oferta("totem_of_undying", 1, 90, 1),
+                    new Oferta("netherite_ingot", 1, 162, 1),
+                    new Oferta("netherite_upgrade_smithing_template", 1, 108, 1),
+                    new Oferta("diamond_block", 2, 90, 2),
+                    new Oferta("trident", 1, 108, 1),
+                    new Oferta("dragon_head", 1, 90, 1),
+                    new Oferta("netherite_horse_armor", 1, 144, 1),
+                    new Oferta("ward_armor_trim_smithing_template", 1, 90, 1),
+                    new Oferta("spire_armor_trim_smithing_template", 1, 90, 1),
+                    new Oferta("@swift_sneak 3", 1, 90, 1),
+                    new Oferta("advancednetherite:netherite_iron_ingot", 1, 198, 1)),
+            List.of(new Oferta("enchanted_golden_apple", 1, 180, 1),
+                    new Oferta("elytra", 1, 270, 1),
+                    new Oferta("nether_star", 1, 288, 1),
+                    new Oferta("heavy_core", 1, 270, 1),
+                    new Oferta("silence_armor_trim_smithing_template", 1, 180, 1),
+                    new Oferta("music_disc_creator", 1, 108, 1),
+                    new Oferta("@wind_burst 3", 1, 216, 1),
+                    new Oferta("advancednetherite:netherite_emerald_ingot", 1, 288, 1),
+                    new Oferta("advancednetherite:netherite_diamond_ingot", 1, 360, 1)));
 
     static void ligar() {
         Identifier cedo = Identifier.fromNamespaceAndPath("titulos", "cedo");
@@ -82,76 +119,62 @@ final class Mercador {
     }
 
     private static void abrir(ServerPlayer j, Entity ele) {
-        int nivel = Itens.runa(j, Caminho.MERCHANT);
-        if (nivel == 0) {
+        if (Itens.runa(j, Caminho.MERCHANT) == 0) {
             j.sendSystemMessage(Component.translatable("titulos.mercador_nao").withStyle(ChatFormatting.RED));
             return;
         }
-        Balcao b = new Balcao(j, ele, nivel);
-        b.setTradingPlayer(j);
-        var tela = j.openMenu(new SimpleMenuProvider((id, bolsa, quem) -> new Tela(id, bolsa, b), Component.translatable("titulos.mercador")));
-        if (tela.isPresent()) j.sendMerchantOffers(tela.getAsInt(), b.ofertas, nivel, 0, false, false);
+        Titulos.conferir(j);
+        j.openMenu(new SimpleMenuProvider((id, bolsa, quem) -> new Balcao(id, bolsa, j, ele), Component.translatable("titulos.mercador")));
     }
 
-    private static Item achar(String id) {
-        return BuiltInRegistries.ITEM.getOptional(Identifier.parse(id)).orElse(null);
-    }
-
-    /**
-     * O jogo toca o som da troca como se todo mercador fosse um bicho. Com o shift isso daria erro no meio da
-     * troca, e a pessoa levaria o item sem pagar. Por isso o som fica desligado nessa hora.
-     */
-    private static final class Tela extends MerchantMenu {
-        private final Balcao balcao;
-
-        Tela(int id, Inventory bolsa, Balcao balcao) {
-            super(id, bolsa, balcao);
-            this.balcao = balcao;
+    private static ItemStack fazer(Oferta o, HolderLookup.Provider jogo) {
+        if (o.item.startsWith("@")) {
+            String[] p = o.item.substring(1).split(" ");
+            ItemStack livro = new ItemStack(Items.ENCHANTED_BOOK);
+            Caminho.encantar(livro, jogo, ResourceKey.create(Registries.ENCHANTMENT, Identifier.parse(p[0])), Integer.parseInt(p[1]));
+            return livro;
         }
-
-        @Override
-        public ItemStack quickMoveStack(Player quem, int vaga) {
-            balcao.semSom = true;
-            try {
-                return super.quickMoveStack(quem, vaga);
-            } finally {
-                balcao.semSom = false;
-            }
-        }
+        return BuiltInRegistries.ITEM.getOptional(Identifier.parse(o.item)).map(i -> new ItemStack(i, o.quantos)).orElse(ItemStack.EMPTY);
     }
 
-    /** A loja aberta para uma pessoa, com o que ela ainda pode comprar hoje. */
-    private static final class Balcao implements Merchant {
-        private final ServerPlayer j;
+    private static int quantos(ServerPlayer j, Item qual) {
+        int n = 0;
+        for (int i = 0; i < j.getInventory().getContainerSize(); i++) if (j.getInventory().getItem(i).is(qual)) n += j.getInventory().getItem(i).getCount();
+        return n;
+    }
+
+    private static int saldo(ServerPlayer j) {
+        return quantos(j, Items.EMERALD) + 9 * quantos(j, Items.EMERALD_BLOCK);
+    }
+
+    private static void tirar(ServerPlayer j, Item qual, int quantos) {
+        for (int i = 0; i < j.getInventory().getContainerSize() && quantos > 0; i++) {
+            ItemStack pilha = j.getInventory().getItem(i);
+            if (!pilha.is(qual)) continue;
+            int n = Math.min(quantos, pilha.getCount());
+            pilha.shrink(n);
+            quantos -= n;
+        }
+        j.getInventory().setChanged();
+    }
+
+    private static void pagar(ServerPlayer j, int preco) {
+        int soltas = Math.min(preco, quantos(j, Items.EMERALD)), resto = preco - soltas, blocos = (resto + 8) / 9, troco = blocos * 9 - resto;
+        tirar(j, Items.EMERALD, soltas);
+        tirar(j, Items.EMERALD_BLOCK, blocos);
+        if (troco > 0) j.getInventory().placeItemBackInInventory(new ItemStack(Items.EMERALD, troco), Prediction.SERVER_ONLY);
+    }
+
+    private static final class Balcao extends Tela {
         private final Entity ele;
-        private MerchantOffers ofertas = new MerchantOffers();
-        private Player comprando;
-        private boolean semSom;
+        private int nivel;
 
-        Balcao(ServerPlayer j, Entity ele, int nivel) {
-            this.j = j;
+        Balcao(int id, Inventory bolsa, ServerPlayer dono, Entity ele) {
+            super(id, bolsa, 54, dono);
             this.ele = ele;
-            Ficha f = Ficha.de(j.getUUID());
-            String hoje = LocalDate.now().toString();
-            if (!hoje.equals(f.diaDasCompras)) {
-                f.diaDasCompras = hoje;
-                f.compras.clear();
-                Ficha.mudou();
-            }
-            for (Oferta o : OFERTAS) {
-                Item vende = achar(o.item), mais = o.maisPaga == null ? null : achar(o.maisPaga);
-                if (o.nivel > nivel || vende == null || o.maisPaga != null && mais == null) continue;
-                ofertas.add(new MerchantOffer(new ItemCost(o.paga, o.custo), mais == null ? Optional.empty() : Optional.of(new ItemCost(mais, o.maisCusto)),
-                        new ItemStack(vende, o.quantos), Math.min(o.porDia, f.compras.getOrDefault(o.item, 0)), o.porDia, 0, 0));
-            }
-        }
-
-        @Override
-        public void notifyTrade(MerchantOffer o) {
-            o.increaseUses();
-            Ficha f = Ficha.de(j.getUUID());
-            f.compras.merge(BuiltInRegistries.ITEM.getKey(o.getResult().getItem()).toString(), 1, Integer::sum);
-            Ficha.mudou();
+            nivel = Math.max(1, Itens.runa(dono, Caminho.MERCHANT));
+            while (nivel > 1 && !faltam(nivel).isEmpty()) nivel--;
+            desenhar();
         }
 
         @Override
@@ -159,52 +182,100 @@ final class Mercador {
             return ele.isAlive() && quem.distanceToSqr(ele) <= 64;
         }
 
-        @Override
-        public void setTradingPlayer(Player quem) {
-            comprando = quem;
+        private List<Caminho> faltam(int nivel) {
+            Ficha f = Ficha.de(dono.getUUID());
+            return Arrays.stream(Caminho.values()).filter(c -> f.nivel(c) < MINIMO_NAS_TAREFAS[nivel - 1]).toList();
+        }
+
+        private Map<String, Integer> compras() {
+            Ficha f = Ficha.de(dono.getUUID());
+            String hoje = LocalDate.now().toString();
+            if (!hoje.equals(f.diaDasCompras)) {
+                f.diaDasCompras = hoje;
+                f.compras.clear();
+                Ficha.mudou();
+            }
+            return f.compras;
+        }
+
+        private List<Oferta> ofertas() {
+            return OFERTAS.get(nivel - 1).stream().filter(o -> !fazer(o, dono.registryAccess()).isEmpty()).limit(POR_TELA).toList();
+        }
+
+        private Component impede(Oferta o) {
+            if (Itens.runa(dono, Caminho.MERCHANT) < nivel) return texto("titulos.mercador_runa", ChatFormatting.RED, Caminho.romano(nivel));
+            if (!faltam(nivel).isEmpty()) return texto("titulos.mercador_tarefas", ChatFormatting.RED, Caminho.romano(MINIMO_NAS_TAREFAS[nivel - 1]));
+            if (compras().getOrDefault(o.item, 0) >= o.porDia) return texto("titulos.mercador_acabou", ChatFormatting.GOLD);
+            int falta = o.preco - saldo(dono);
+            return falta > 0 ? texto("titulos.mercador_sem", ChatFormatting.YELLOW, "" + falta) : null;
         }
 
         @Override
-        public Player getTradingPlayer() {
-            return comprando;
+        boolean clicou(int lugar) {
+            if (lugar >= ABAS && lugar < ABAS + Caminho.NIVEIS) {
+                nivel = lugar - ABAS + 1;
+                return true;
+            }
+            int n = (lugar - BARRA) / 3;
+            List<Oferta> ofertas = ofertas();
+            if (lugar < BARRA || lugar >= SALDO || n >= ofertas.size() || !stillValid(dono)) return false;
+            Oferta o = ofertas.get(n);
+            if (impede(o) != null) return false;
+            pagar(dono, o.preco);
+            compras().merge(o.item, 1, Integer::sum);
+            Ficha.mudou();
+            dono.getInventory().placeItemBackInInventory(fazer(o, dono.registryAccess()), Prediction.SERVER_ONLY);
+            dono.awardStat(Stats.TRADED_WITH_VILLAGER);
+            dono.level().playSound(null, ele.getX(), ele.getY(), ele.getZ(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1, 1);
+            return true;
         }
 
         @Override
-        public MerchantOffers getOffers() {
-            return ofertas;
+        void desenhar() {
+            itens.clearContent();
+            barra();
+            List<Oferta> ofertas = ofertas();
+            for (int n = 0; n < ofertas.size(); n++) troca(BARRA + n * 3, ofertas.get(n));
+            itens.setItem(SALDO, item(Items.EMERALD, texto("titulos.mercador_saldo", ChatFormatting.GREEN, "" + saldo(dono)),
+                    List.of(texto("titulos.mercador_blocos", ChatFormatting.GRAY)), false));
+            int runa = Itens.runa(dono, Caminho.MERCHANT);
+            for (int n = 1; n <= Caminho.NIVEIS; n++) {
+                boolean aberta = runa >= n && faltam(n).isEmpty();
+                List<Component> linhas = new ArrayList<>();
+                if (runa < n) linhas.add(texto("titulos.mercador_runa", ChatFormatting.RED, Caminho.romano(n)));
+                if (!faltam(n).isEmpty()) linhas.add(texto("titulos.mercador_tarefas", ChatFormatting.RED, Caminho.romano(MINIMO_NAS_TAREFAS[n - 1])));
+                ItemStack aba = item(aberta ? Items.DYE.pick(DyeColor.LIME) : Items.DYE.pick(DyeColor.GRAY), texto("titulos.mercador_aba", aberta ? ChatFormatting.GREEN : ChatFormatting.GRAY, Caminho.romano(n)), linhas, n == nivel);
+                aba.setCount(n);
+                itens.setItem(ABAS + n - 1, aba);
+            }
         }
 
-        @Override
-        public void overrideOffers(MerchantOffers novas) {
-            ofertas = novas;
+        private void barra() {
+            int minimo = MINIMO_NAS_TAREFAS[nivel - 1], todas = Caminho.values().length;
+            List<Caminho> faltam = faltam(nivel);
+            int prontas = todas - faltam.size();
+            Component nome = minimo == 0 ? texto("titulos.mercador_livre", ChatFormatting.GREEN)
+                    : texto("titulos.mercador_barra", faltam.isEmpty() ? ChatFormatting.GREEN : ChatFormatting.YELLOW, Caminho.romano(minimo), "" + prontas, "" + todas);
+            List<Component> linhas = new ArrayList<>();
+            if (!faltam.isEmpty()) linhas.add(texto("titulos.mercador_faltam", ChatFormatting.GRAY));
+            for (Caminho c : faltam) linhas.add(puro("• ", ChatFormatting.RED).append(pinta(c.nome(minimo), ChatFormatting.WHITE)));
+            for (int n = 0; n < COLUNAS; n++) {
+                itens.setItem(n, item(n < prontas * COLUNAS / todas ? Items.STAINED_GLASS_PANE.pick(DyeColor.LIME) : Items.STAINED_GLASS_PANE.pick(DyeColor.GRAY), nome, linhas, false));
+            }
         }
 
-        @Override
-        public void notifyTradeUpdated(ItemStack i) {
-        }
-
-        @Override
-        public int getVillagerXp() {
-            return 0;
-        }
-
-        @Override
-        public void overrideXp(int xp) {
-        }
-
-        @Override
-        public boolean showProgressBar() {
-            return false;
-        }
-
-        @Override
-        public SoundEvent getNotifyTradeSound() {
-            return SoundEvents.VILLAGER_YES;
-        }
-
-        @Override
-        public boolean isClientSide() {
-            return semSom;
+        private void troca(int lugar, Oferta o) {
+            Component impede = impede(o);
+            Component preco = texto("titulos.mercador_preco", ChatFormatting.GREEN, "" + o.preco);
+            Component hoje = texto("titulos.mercador_hoje", ChatFormatting.GRAY, "" + compras().getOrDefault(o.item, 0), "" + o.porDia);
+            Component estado = impede == null ? texto("titulos.mercador_comprar", ChatFormatting.YELLOW) : impede;
+            ItemStack paga = item(o.preco <= 64 ? Items.EMERALD : Items.EMERALD_BLOCK, preco, List.of(hoje, estado), false);
+            paga.setCount(o.preco <= 64 ? o.preco : o.preco / 9);
+            itens.setItem(lugar, paga);
+            itens.setItem(lugar + 1, item(impede == null ? Items.STAINED_GLASS_PANE.pick(DyeColor.LIME) : Items.STAINED_GLASS_PANE.pick(DyeColor.RED), estado, List.of(preco, hoje), false));
+            ItemStack vende = fazer(o, dono.registryAccess());
+            vende.set(DataComponents.LORE, new ItemLore(List.of(Component.empty(), preco, hoje, estado)));
+            itens.setItem(lugar + 2, vende);
         }
     }
 

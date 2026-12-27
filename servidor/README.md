@@ -80,7 +80,7 @@ São 18 caminhos, cada um com 5 níveis: Andarilho, Nadador, Aviador, Minerador,
 - `/tasks level TAREFA NÍVEL [NICK]`: só op. Põe a pessoa no nível que quiser, de 0 a 5, para cima ou para baixo, e o progresso segue dali. A pessoa precisa estar no servidor. Os itens que ela já pegou continuam com ela. Se conquistar o nível de novo, pode retirar a recompensa outra vez.
 - `/badge`: escolhe a tag ao lado do nick, a qualquer hora. O número acompanha o nível atual.
 - **Altar do lobby:** só nele se pega recompensa. Com op, fique onde ele deve ficar e use `/tasks altar set`. Para tirar, `/tasks altar unset`.
-- **Mercador do lobby:** vende itens raros para quem está com a Runa de Comércio, com limite por dia. Com op, `/tasks merchant set` e `/tasks merchant unset`.
+- **Mercador do lobby:** vende itens raros por esmeralda, em cinco abas, para quem está com a Runa de Comércio, com limite por dia. As trocas do nível N pedem a runa no nível N e todas as tarefas no nível N-1, o que a barra no alto da tela mostra. Trocas, preços e mínimos ficam no começo de `Mercador.java`. Com op, `/tasks merchant set` e `/tasks merchant unset`.
 
 Toda recompensa é um item: ferramenta, armadura ou runa. A runa dá o efeito a quem estiver com ela no inventário ou no espaço de runas. Dá para usar quantas quiser ao mesmo tempo, mas duas do mesmo tipo não somam: vale a de maior nível.
 
