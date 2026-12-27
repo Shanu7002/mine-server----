@@ -17,3 +17,13 @@ Nada é apagado. O que sai vai para `.minecraft\mods-antigos`, numa pasta com a 
 O instalador pergunta se você quer ligar. Se responder S, o painel mostra aos seus amigos: temperatura, uso do processador, da placa de vídeo, da memória e do disco do jogo, se está na tomada, FPS e modelo do processador.
 
 Só mede com o jogo aberto e neste servidor. Não vê arquivos, programas, senhas nem o que você faz fora do jogo. Para desligar, rode o comando de novo e responda N.
+
+### Temperatura real
+
+Muitos PCs com Windows não mostram a temperatura do processador, ou mostram um número fixo, como 28 °C. Quem liga a telemetria pode responder S na segunda pergunta e instalar o medidor. São dois programas livres: LibreHardwareMonitor, que lê os sensores, e PawnIO, o driver que ele usa.
+
+- O Windows pede permissão de administrador uma vez.
+- O medidor só liga com o jogo aberto e aparece ao lado do relógio. Ninguém da rede consegue ler.
+- Para tirar, rode o comando de novo e responda N na telemetria. O PawnIO fica em Aplicativos Instalados, porque outro programa pode usar.
+
+Sem o medidor, o resto da telemetria funciona igual.

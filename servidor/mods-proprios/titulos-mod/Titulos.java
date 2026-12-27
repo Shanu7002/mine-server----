@@ -17,12 +17,16 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Prediction;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
@@ -71,6 +75,7 @@ public final class Titulos implements ModInitializer {
         Dano.ligar();
         Invasor.ligar();
         Reliquia.ligar();
+        Guia.ligar();
     }
 
     /** /tasks give: so op, para testar uma recompensa sem ter o nivel. Nao conta como retirada. */
@@ -97,12 +102,15 @@ public final class Titulos implements ModInitializer {
         if (s.getTickCount() % 20 == 0) {
             Altar.segundo(s);
             Mercador.segundo(s);
+            Guia.segundo(s);
         }
         if (s.getTickCount() % 100 == 0) {
             for (ServerPlayer j : List.copyOf(s.getPlayerList().getPlayers())) {
                 conferir(j);
-                conferirIdioma(j);
             }
+        }
+        if (s.getTickCount() % 20 == 0) {
+            for (ServerPlayer j : List.copyOf(s.getPlayerList().getPlayers())) conferirIdioma(j);
         }
         if (s.getTickCount() % 600 == 0) Ficha.gravar();
     }
@@ -157,12 +165,19 @@ public final class Titulos implements ModInitializer {
         if (placar.getPlayersTeam(nick) != time) placar.addPlayerToTeam(nick, time);
     }
 
-    /** Quem troca o idioma no meio do jogo recebe os titulos de todos de novo, ja traduzidos. */
+    /** Quem troca o idioma no meio do jogo recebe de novo, ja traduzido, tudo o que o jogo dele guarda: titulos, itens, nomes e a barra do chefe. */
     private static void conferirIdioma(ServerPlayer j) {
-        String idioma = j.clientInformation().language();
-        if (idioma.equals(IDIOMAS.put(j.getUUID(), idioma))) return;
+        String idioma = j.clientInformation().language(), antes = IDIOMAS.put(j.getUUID(), idioma);
+        if (idioma.equals(antes)) return;
         for (PlayerTeam time : j.level().getServer().getScoreboard().getPlayerTeams()) {
             if (time.getName().startsWith("titulo_")) j.connection.send(ClientboundSetPlayerTeamPacket.createAddOrModifyPacket(time, false));
         }
+        if (antes == null) return;      // acabou de entrar: o resto ja foi no idioma certo
+        j.containerMenu.sendAllDataToRemote();
+        for (Entity e : j.level().getEntities(j, j.getBoundingBox().inflate(160), e -> e.hasCustomName() || e instanceof Display || e instanceof ItemEntity)) {
+            var dados = e.getEntityData().getNonDefaultValues();
+            if (dados != null) j.connection.send(new ClientboundSetEntityDataPacket(e.getId(), dados));
+        }
+        Invasor.traduzir(j);
     }
 }

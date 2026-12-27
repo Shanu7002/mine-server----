@@ -46,6 +46,16 @@ Fora do modo aventura, o jogo ignora a altura do `/setworldspawn` e põe a pesso
 
 Qualquer jogador usa, sem op. Precisa ficar 5 segundos parado e sem levar dano, e só dá para usar de novo depois de 5 minutos. Leva ao bloco do `/setworldspawn`. Para levar a outro ponto, vá até ele com op e use `/lobby set`. O `/lobby unset` volta ao spawn.
 
+### Guia do servidor
+
+Explica, em telas com imagem e botões, as tarefas, as runas, os chefes e os comandos. O jogador não instala nada. Abre de três jeitos:
+
+- `/guide`, em qualquer lugar.
+- O livro que cada um ganha ao entrar pela primeira vez. Quem perdeu usa `/guide book`.
+- O atril do lobby. Com op, fique onde ele deve ficar e use `/guide set`. Para tirar, `/guide unset`.
+
+Os textos ficam em `mods-proprios/titulos-mod/data/titulos/lang`, nas chaves que começam com `titulos.guia`. Mudou um chefe ou uma regra? Mude lá também.
+
 ### Tarefas, recompensas e tag
 
 São 18 caminhos, cada um com 5 níveis: Andarilho, Nadador, Aviador, Minerador, Exterminador, Caçador de Chefes, Fazendeiro, Imortal, Pescador, Lenhador, Arqueiro, Construtor, Explorador, Cavaleiro, Comerciante, Encantador, Gourmet e Desafiante. Cada nível dá uma recompensa mais forte.
@@ -67,24 +77,36 @@ Fica tudo em `titulos.json`, dentro do mundo: mundo novo começa do zero. As met
 
 ### Chefes de evento
 
-A cada hora com alguém jogando, um chefe de nível 1 a 5 aparece num ponto do mapa, com aviso no chat e no Discord. O primeiro vem 20 minutos depois de o servidor ligar. Nasce até 3.000 blocos do spawn, entre 300 e 1.200 blocos de um jogador, e longe do lobby, das camas e de terreno já usado.
+A cada 30 minutos com alguém jogando, um chefe de nível 1 a 5 aparece num ponto do mapa, com aviso no chat e no Discord. O primeiro vem 15 minutos depois de o servidor ligar. A chance de cada nível é 30%, 25%, 20%, 15% e 10%, e os 16 tipos passam antes de algum repetir. Nasce até 3.000 blocos do spawn, entre 300 e 1.200 blocos de um jogador, e longe do lobby, das camas e de terreno já usado.
 
-Ele fica parado até alguém chegar a 150 blocos ou até levar qualquer dano. Se ninguém estiver a 150 blocos por 10 minutos, vai embora. Nenhum golpe quebra bloco. A força depende só do nível. Quem tirou pelo menos 5% da vida ganha os pontos de Desafiante e a sua própria janela de recompensas, que abre na tela quando o chefe morre. O que não for pego cai no chão ao fechar. Quem estiver morto ou fora do servidor recebe quando voltar.
+Ele fica parado até alguém chegar a 150 blocos ou até levar qualquer dano. Se ninguém estiver a 150 blocos por 10 minutos, vai embora. Nenhum golpe quebra bloco. A força depende só do nível.
 
-O primeiro item da janela é sempre o do chefe, no nível dele, e só se consegue assim. Os outros são sorteados, e melhoram com o nível.
+- **1 e 2:** só os golpes do tipo dele. Armadura de ferro dá conta.
+- **3 em diante:** desvia de parte das flechas, recua depois de apanhar de perto e bate no chão. O círculo de fogo avisa um segundo antes: quem sair ou pular escapa. A pancada joga para cima e deixa o escudo sem funcionar por 5 segundos.
+- **4 em diante:** com metade da vida, empurra todos e fica mais rápido.
+- **5:** solta um rugido em linha reta, que passa por parede e armadura, 2 segundos depois de marcar o lugar. Com 25% da vida, foge uma vez e se cura até alguém acertar.
+
+Quem tirou pelo menos 5% da vida ganha os pontos de Desafiante e a sua própria janela de recompensas, que abre na tela quando o chefe morre. O que não for pego cai no chão ao fechar. Quem estiver morto ou fora do servidor recebe quando voltar.
+
+O primeiro item da janela é sempre o do chefe, no nível dele, e só se consegue assim. Do nível 3 em diante, cada nível dá um efeito a mais. Os outros são sorteados: 2 comuns, itens difíceis de achar (garantidos do nível 3 em diante, 2 no nível 5) e, às vezes, um único, como o Tridente do Abismo (8% no nível 3, 20% no 4 e 40% no 5). As listas ficam em `Recompensas.java`.
 
 | Chefe | Item | Efeito |
 | --- | --- | --- |
-| Rei Podre | Coroa do Rei Podre | Mobs ignoram quem veste, até serem atacados: zumbis, depois esqueletos, phantoms, aranhas e creepers, um grupo por nível |
-| Arqueiro da Tormenta | Arco da Tormenta | A flecha chama um raio no alvo, sem fogo |
-| Aranha Fantasma | Adaga Fantasma | O clique direito teleporta para a frente |
-| Carrasco | Foice do Carrasco | Mata na hora o monstro com pouca vida. Não vale para chefes |
-| Senhor da Guerra | Machado de Guerra | O clique direito dá força ao grupo em volta |
+| Rei Podre | Coroa do Rei Podre | Mobs ignoram quem veste, até serem atacados: zumbis, depois esqueletos, phantoms, aranhas e creepers, um grupo por nível. No 4, os zumbis defendem a pessoa |
+| Arqueiro da Tormenta | Arco da Tormenta | A flecha chama um raio no alvo, sem fogo. No 3 acerta em volta, no 4 atira três flechas, no 5 tem Infinidade |
+| Aranha Fantasma | Adaga Fantasma | O clique direito teleporta para a frente. No 3 o golpe seguinte dói mais, no 4 envenena, no 5 fica invisível |
+| Carrasco | Foice do Carrasco | Mata na hora o monstro com pouca vida. Não vale para chefes. No 3 cura, no 5 a alma explode |
+| Senhor da Guerra | Machado de Guerra | O clique direito dá Força ao grupo em volta. No 3 dá Resistência, no 4 Velocidade, no 5 joga os monstros para longe |
+| Invocador | Varinha do Invocador | O clique direito teleporta de 8 a 20 blocos, conforme o nível, e gasta fome. No 3 a queda fica lenta, no 4 empurra os monstros de onde chega, no 5 gasta metade da fome |
+
+Os outros 10 chefes não estão aqui de propósito, para não estragar a surpresa. O que cada um faz está no `/guide`.
 
 - `/boss`: mostra onde está o chefe, para qualquer jogador.
 - `/boss spawn NÍVEL` e `/boss remove`: só op, para testar. Dá para escolher o tipo no fim do primeiro.
 
-Tempos, vida, dano e prêmios ficam no começo de `mods-proprios/titulos-mod/Invasor.java`.
+Só existe um chefe por vez no servidor inteiro. O `/boss spawn` tira o que estiver lá, sem recompensa.
+
+Tempos, vida e dano ficam no começo de `mods-proprios/titulos-mod/Invasor.java`. Os golpes dos 10 mais novos ficam em `Chefes.java`.
 
 ### Skins do grupo
 
@@ -122,6 +144,8 @@ Vale também para quem tem op. Para mexer no lobby, use `/yawp local minecraft:o
 
 ### Formigas
 
-Barra com a temperatura do PC do Quinco e quantas formigas ele já cozinhou. Aparece para ele e para quem estiver a até 16 blocos. Se ele aceitou a telemetria, a temperatura é a de verdade. Senão, é de brincadeira e muda com o que ele faz no jogo.
+Barra com a temperatura do PC do Quinco, para ele e para quem estiver a até 16 blocos. Quanto mais quente, mais formiga entrou no PC. A partir de 70 °C, sai um aviso no chat de todos. A partir de 80 °C, também aparece na tela dele. Quando esfria, avisa que elas foram embora.
 
-O mod reconhece o nick dele. Para pôr ou tirar de outra pessoa: `/tag NICK add formiga` e `/tag NICK remove formiga`. A contagem fica em `formigas.properties`, na pasta do servidor.
+A temperatura é sempre a medida no PC, a maior entre processador e placa de vídeo. Sem medida, a barra não aparece. Para medir, ele precisa [aceitar a telemetria](../usuarios/README.md#telemetria-do-pc-opcional) no instalador.
+
+O mod reconhece o nick dele. Para pôr ou tirar de outra pessoa: `/tag NICK add formiga` e `/tag NICK remove formiga`.

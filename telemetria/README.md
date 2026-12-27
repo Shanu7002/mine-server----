@@ -22,6 +22,8 @@ Clique na cabeça de alguém em **Jogadores**. Mostra visitas, tarefas, estatís
 
 O mod desenha por onde os jogadores passam, uma cor por bloco, com o bioma. Fica em `painel-mapa`, dentro do mundo. Cada pedaço é refeito a cada 10 minutos com alguém perto. O que foi explorado antes aparece azul liso até alguém passar de novo.
 
+Os losangos são as Waystones que o servidor conhece, com o nome de cada uma. Os pontos marcados no minimapa ficam só no PC de cada jogador, então não aparecem aqui.
+
 ## Skins
 
 Quem está jogando aparece com a skin que o SkinRestorer guardou na pasta do servidor. Conta original sem skin guardada usa a da Mojang. Quem não tem nenhuma aparece com um boneco inventado. Trocou com `/skin`, o painel muda em alguns segundos.
@@ -37,7 +39,7 @@ Mostra ao vivo falas, comandos, conquistas, mortes, entradas e saídas, em ingl�
 
 Só aparece o de quem [aceitou no instalador](../usuarios/README.md#telemetria-do-pc-opcional).
 
-- Sem ser administrador, muitos PCs com Windows não mostram a temperatura do processador. A da placa de vídeo só aparece em NVIDIA.
+- A temperatura do processador precisa do [medidor](../usuarios/README.md#temperatura-real), que é opcional. Sem ele, o painel só mostra o que o Windows contar, e a da placa de vídeo só em NVIDIA.
 - Mede processador, memória, disco do jogo, placa de vídeo, FPS e se está na tomada, a cada 5 segundos.
-- Quem tinha a versão 1.0.0 precisa rodar o instalador de novo: o servidor novo só entende a 1.1.0.
+- Quem tem a versão 1.0.0 precisa rodar o instalador de novo: o servidor não entende mais. A 1.1.0 funciona, mas pode mostrar a temperatura errada.
 - Guarda só a última medida, em `painel-pcs.json`, na pasta do servidor. Não há histórico. O perfil lembra a última medida de cada um.

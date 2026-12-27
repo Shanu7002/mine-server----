@@ -247,8 +247,8 @@ final class Mercador {
             List<Entity> eles = m.getEntities((Entity) null, new AABB(p).inflate(3), e -> e.entityTags().contains(MARCA));
             if (eles.isEmpty()) {
                 s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withLevel(m).withSuppressedOutput(), String.format(Locale.ROOT,
-                        "summon villager %d.5 %d %d.5 {Tags:[\"%s\"],NoAI:1b,Invulnerable:1b,Silent:1b,PersistenceRequired:1b,CustomNameVisible:1b,"
-                        + "CustomName:{translate:\"titulos.mercador\",color:\"gold\"},VillagerData:{profession:\"cartographer\",level:5,type:\"desert\"}}", l.x(), l.y(), l.z(), MARCA));
+                        "summon villager %.1f %d %.1f {Tags:[\"%s\"],NoAI:1b,Invulnerable:1b,Silent:1b,PersistenceRequired:1b,CustomNameVisible:1b,"
+                        + "CustomName:{translate:\"titulos.mercador\",color:\"gold\"},VillagerData:{profession:\"cartographer\",level:5,type:\"desert\"}}", l.x() + 0.5, l.y(), l.z() + 0.5, MARCA));
                 return;
             }
             // Vira para quem estiver mais perto.

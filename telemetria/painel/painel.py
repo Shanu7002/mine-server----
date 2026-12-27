@@ -5,7 +5,7 @@ Le: o Fabric Exporter (TPS, chunks, entidades), o mod painel-do-servidor (ping),
 comecam e param os testes, que ficam guardados na pasta de dados do painel. Os avisos
 no Discord ficam na pasta discord deste repositorio. Sem ela, o painel funciona igual, so nao avisa.
 """
-import base64, collections, datetime, glob, json, os, re, socket, struct, sys, threading, time, urllib.request, uuid, hashlib, zlib
+import base64, collections, datetime, glob, gzip, json, os, re, socket, struct, sys, threading, time, urllib.request, uuid, hashlib, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SERVIDOR = os.environ.get("SERVIDOR", "minecraft")
@@ -366,7 +366,9 @@ REGISTRO = re.compile(r"^\[(?:\S+ )?(\d\d):(\d\d):(\d\d)(?:\.\d+)?\] \[[^\]]*\](
 TITULO = re.compile(r"(?:^|(?<= by ))\[[^\]]{1,30}\] (?=\w{2,16}\b)")     # o "[Miner] " que o mod titulos poe antes do nick
 CHEFE = re.compile(r"^Boss level (\d): ([\w ]+?) (?:(appeared) at X (-?\d+), Z (-?\d+)\. .*|was (defeated) by (.+)!|(went) away\.|(died)\.)$")    # do mod titulos
 CHEFES = {"Rotten King": "Rei Podre", "Storm Archer": "Arqueiro da Tormenta", "Phantom Spider": "Aranha Fantasma",
-          "Executioner": "Carrasco", "Warlord": "Senhor da Guerra"}
+          "Executioner": "Carrasco", "Warlord": "Senhor da Guerra", "Invoker": "Invocador",
+          "Ember Tyrant": "Tirano das Brasas", "Iron Colossus": "Colosso de Ferro", "Plague Witch": "Bruxa da Peste", "War Bear": "Urso de Guerra", "Frost Lord": "Senhor do Gelo",
+          "Drowned Captain": "Capitão Afogado", "Walking Bomb": "Bomba Ambulante", "Mirror Master": "Mestre dos Espelhos", "Gelatin King": "Rei Gelatina", "Sand Pharaoh": "Faraó das Areias"}
 ENTROU = re.compile(r"^(\w{2,16})(?: \(formerly known as \w+\))? joined the game$")
 SAIU = re.compile(r"^(\w{2,16}) left the game$")
 CAIU = re.compile(r"^(\w{2,16}) lost connection: (.*)$")
@@ -816,6 +818,75 @@ def guardar_andados(ler_antes=False):
     os.replace(arq + ".novo", arq)
 
 
+def nbt(b):
+    """Le o formato de dados do jogo, so o bastante para achar as Waystones."""
+    p = 0
+
+    def num(f):
+        nonlocal p
+        v = struct.unpack_from(">" + f, b, p)[0]
+        p += struct.calcsize(f)
+        return v
+
+    def texto():
+        nonlocal p
+        n = num("H")
+        p += n
+        return b[p - n:p].decode("utf-8", "replace")
+
+    def valor(t):
+        if t in (1, 2, 3, 4, 5, 6):
+            return num(" bhiqfd"[t])
+        if t in (7, 11, 12):
+            return [num({7: "b", 11: "i", 12: "q"}[t]) for _ in range(num("i"))]
+        if t == 8:
+            return texto()
+        if t == 9:
+            tipo, n = num("b"), num("i")
+            return [valor(tipo) for _ in range(n)]
+        if t == 10:
+            d = {}
+            while (tipo := num("b")):
+                nome = texto()
+                d[nome] = valor(tipo)
+            return d
+        raise ValueError(t)
+
+    tipo = num("b")
+    texto()
+    return valor(tipo)
+
+
+def escrito(c):
+    """O nome pode vir como texto puro ou no formato de texto do jogo."""
+    if isinstance(c, str):
+        return c
+    if isinstance(c, list):
+        return "".join(map(escrito, c))
+    return c.get("text", "") + escrito(c.get("extra", [])) if isinstance(c, dict) else ""
+
+
+pedras = {"mt": 0, "lista": {}}
+
+
+def waystones():
+    """Todas as Waystones que o servidor conhece, por dimensao: nome, X, Y e Z. So rele quando o jogo salva."""
+    arq = os.path.join(pasta_mundo(), "data", "waystones", "waystones.dat")
+    try:
+        mt = os.stat(arq).st_mtime
+        if mt != pedras["mt"]:
+            with gzip.open(arq) as f:
+                dados = nbt(f.read())
+            achou = {}
+            for w in dados["data"]["Waystones"]:
+                if w["Type"].endswith(":waystone"):       # sem as placas de teleporte e afins
+                    achou.setdefault(w["World"].split(":")[-1], []).append([escrito(w.get("NameV2", ""))[:40], *w["BlockPos"]])
+            pedras.update(mt=mt, lista=achou)
+    except (OSError, KeyError, ValueError, IndexError, TypeError, struct.error, EOFError):
+        pass
+    return pedras["lista"]
+
+
 def folhas():
     """Que pedacos do mapa ja estao desenhados e quando mudaram. Cada folha tem 512 por 512 blocos."""
     base = os.path.join(pasta_mundo(), "painel-mapa")
@@ -824,7 +895,7 @@ def folhas():
         m = re.fullmatch(r"(-?\d+\.-?\d+)\.gz", os.path.basename(f))
         if m:
             achou.setdefault(os.path.basename(os.path.dirname(f)), {})[m[1]] = int(os.stat(f).st_mtime)
-    return {"cores": ler_json(os.path.join(base, "cores.json"), []), "folhas": achou}
+    return {"cores": ler_json(os.path.join(base, "cores.json"), []), "folhas": achou, "waystones": waystones()}
 
 
 def mapa_pagina():

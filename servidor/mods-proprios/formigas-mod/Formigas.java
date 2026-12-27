@@ -1,17 +1,11 @@
 package minhaserver;
 
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Properties;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
@@ -31,35 +25,35 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent.BossBarColor;
 import net.minecraft.world.BossEvent.BossBarOverlay;
-import net.minecraft.world.level.Level;
 
 /**
- * A piada das formigas no PC do Quinco: quanto mais quente o PC, mais formiga morre. Se ele aceitou a
- * telemetria (mod pc-do-jogador), a temperatura e a de verdade. Senao e inventada e sobe com o que ele
- * faz no jogo. Nao mexe em nada do jogo em si.
+ * A piada das formigas que estragaram o PC do Quinco: se o PC dele esquenta, a culpa e delas.
+ * A temperatura e sempre a medida pelo mod pc-do-jogador. Sem medida, nao mostra numero nenhum.
+ * Nao mexe em nada do jogo em si.
  * Vale para o nick dele e para quem tiver a etiqueta: /tag NICK add formiga
  * Os textos ficam em data/formigas/lang: cada jogador ve no idioma do jogo dele.
  */
 public final class Formigas implements ModInitializer {
     private static final String NICK = "(qu|k)[ie]n?[ckq]+u?o.*2014.*";
-    private static final double FRIO = 45, PERTO = 16;
-    private static final long[] MARCOS = {10, 50, 100, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000};
-    private static final int ENTRADAS = 4, SUSTOS = 4;
+    private static final double PERTO = 16;
+    private static final int[] GRAUS = {60, 70, 80, 90};      // onde comeca cada fase. Abaixo da primeira, sem formiga
+    private static final int FOLGA = 4;                       // so volta de fase com estes graus a menos, para nao ficar indo e vindo
+    private static final int AVISA = 2, FRASES = 3;           // fase que ja avisa todo mundo, e frases de cada fase
+    private static final int SEM_MEDIDA = 60;                 // segundos ate avisar que nada foi medido
+    private static final long ENTRE_AVISOS = 10 * 60_000;
 
     private static final Random SORTE = new Random();
     private static final Map<UUID, Pc> DENTRO = new HashMap<>();
-    private static Path arquivo;
 
     private static final class Pc {
-        double temp = FRIO, resto, x, y, z;
-        long mortas, travadas, avisou;
-        int segundos;
+        int fase, pior, segundos;
+        long avisou;
+        boolean mediu, reclamou;
         ServerBossEvent barra;
     }
 
     @Override
     public void onInitialize() {
-        arquivo = FabricLoader.getInstance().getGameDir().resolve("formigas.properties");
         Thread t = new Thread(Formigas::laco, "Formigas");
         t.setDaemon(true);
         t.start();
@@ -90,18 +84,11 @@ public final class Formigas implements ModInitializer {
             for (ServerPlayer j : todos) {
                 if (!ehEle(j)) continue;
                 agora.add(j.getUUID());
-                Pc pc = DENTRO.get(j.getUUID());
-                if (pc == null) {
-                    pc = ler(j.getUUID());
-                    DENTRO.put(j.getUUID(), pc);
-                    chegou(s, j, pc);
-                }
-                viver(s, j, pc, todos);
+                viver(s, j, DENTRO.computeIfAbsent(j.getUUID(), id -> new Pc()), todos);
             }
             DENTRO.entrySet().removeIf(e -> {
                 if (agora.contains(e.getKey())) return false;
-                e.getValue().barra.removeAllPlayers();
-                gravar(e.getKey(), e.getValue());
+                if (e.getValue().barra != null) e.getValue().barra.removeAllPlayers();
                 return true;
             });
         } catch (Throwable e) {
@@ -109,63 +96,33 @@ public final class Formigas implements ModInitializer {
         }
     }
 
-    private static void chegou(MinecraftServer s, ServerPlayer j, Pc pc) {
-        pc.barra = new ServerBossEvent(UUID.randomUUID(), Component.empty(), BossBarColor.GREEN, BossBarOverlay.NOTCHED_10);
-        pc.x = j.getX();
-        pc.y = j.getY();
-        pc.z = j.getZ();
-        Component entrada = Component.translatable("formigas.entrada." + SORTE.nextInt(ENTRADAS));
-        falar(s, pc.mortas > 0 ? Component.translatable("formigas.ligou_de_novo", nome(j), entrada, formigas(pc.mortas))
-                : Component.translatable("formigas.ligou", nome(j), entrada), ChatFormatting.GOLD);
-        titulo(j, Component.translatable("formigas.titulo"), Component.translatable("formigas.subtitulo"), ChatFormatting.GOLD);
-    }
-
     private static void viver(MinecraftServer s, ServerPlayer j, Pc pc, List<ServerPlayer> todos) {
-        double dx = j.getX() - pc.x, dy = j.getY() - pc.y, dz = j.getZ() - pc.z;
-        pc.x = j.getX();
-        pc.y = j.getY();
-        pc.z = j.getZ();
         pc.segundos++;
-
-        double real = real(j.getUUID());
-        boolean deVerdade = real > 0;
-        double calor = 0;
-        if (dx * dx + dy * dy + dz * dz > 4) calor += 0.18;
-        if (j.isSprinting()) calor += 0.06;
-        if (j.isSwinging()) calor += 0.12;
-        if (j.level().dimension() == Level.NETHER) calor += 0.15;
-        if (j.isInLava()) calor += 6;
-        else if (j.isOnFire()) calor += 3;
-        if (j.isInWaterOrRain()) calor -= 0.4;
-        if (deVerdade) pc.temp += (real - pc.temp) * 0.3;
-        else pc.temp = Math.max(30, Math.min(100, pc.temp) + calor - 0.004 * (pc.temp - FRIO));
-
-        if (!deVerdade && pc.segundos % 60 == 0 && SORTE.nextInt(20) == 0) {
-            pc.temp += 12;
-            j.sendOverlayMessage(Component.translatable("formigas.susto." + SORTE.nextInt(SUSTOS)).withStyle(ChatFormatting.RED));
-        }
-
-        long antes = pc.mortas;
-        double q = Math.max(0, pc.temp - 50) / 10;
-        pc.resto += q * q * 0.04;
-        long novas = (long) pc.resto;
-        pc.resto -= novas;
-        pc.mortas += novas;
-        if (novas > 0) j.level().sendParticles(ParticleTypes.SMOKE, j.getX(), j.getY() + 1, j.getZ(), 4, 0.3, 0.4, 0.3, 0.01);
-        // Um PC de verdade pode ficar horas a 90 graus: ai conta uma vez a cada 10 minutos.
-        if (deVerdade ? pc.temp >= 90 && System.currentTimeMillis() - pc.avisou >= 600_000 : pc.temp >= 100) {
-            superaqueceu(s, j, pc, deVerdade);
-        }
-        for (int i = 0; i < MARCOS.length; i++) {
-            if (antes < MARCOS[i] && pc.mortas >= MARCOS[i]) {
-                falar(s, Component.translatable("formigas.marco", nome(j), formigas(MARCOS[i]), cargo(MARCOS[i])), ChatFormatting.GREEN);
+        int temp = real(j.getUUID());
+        if (temp < 0) {
+            if (pc.barra != null) pc.barra.removeAllPlayers();
+            if (!pc.mediu && !pc.reclamou && pc.segundos >= SEM_MEDIDA) {
+                pc.reclamou = true;
+                j.sendSystemMessage(Component.translatable("formigas.sem_medida").withStyle(ChatFormatting.GRAY));
             }
+            return;
+        }
+        pc.mediu = true;
+
+        int antes = pc.fase;
+        while (pc.fase < GRAUS.length && temp >= GRAUS[pc.fase]) pc.fase++;
+        while (pc.fase > 0 && temp < GRAUS[pc.fase - 1] - FOLGA) pc.fase--;
+        if (pc.fase > antes && pc.fase >= AVISA) esquentou(s, j, pc, temp);
+        if (pc.fase < AVISA && pc.pior >= AVISA) {
+            pc.pior = 0;
+            falar(s, Component.translatable("formigas.esfriou", nome(j), "" + temp), ChatFormatting.GREEN);
         }
 
-        pc.barra.setName(Component.translatable(deVerdade ? "formigas.barra_real" : "formigas.barra",
-                nome(j), "" + Math.round(pc.temp), formigas(pc.mortas), cargo(pc.mortas)));
-        pc.barra.setProgress((float) Math.max(0, Math.min(1, (pc.temp - 30) / 70)));
-        pc.barra.setColor(pc.temp >= 80 ? BossBarColor.RED : pc.temp >= 60 ? BossBarColor.YELLOW : BossBarColor.GREEN);
+        if (pc.fase > AVISA) j.level().sendParticles(ParticleTypes.SMOKE, j.getX(), j.getY() + 1, j.getZ(), 4, 0.3, 0.4, 0.3, 0.01);
+        if (pc.barra == null) pc.barra = new ServerBossEvent(UUID.randomUUID(), Component.empty(), BossBarColor.GREEN, BossBarOverlay.NOTCHED_10);
+        pc.barra.setName(Component.translatable("formigas.barra", nome(j), "" + temp, Component.translatable("formigas.fase." + pc.fase)));
+        pc.barra.setProgress(Math.clamp((temp - 30) / 70f, 0, 1));
+        pc.barra.setColor(pc.fase > AVISA ? BossBarColor.RED : pc.fase > 0 ? BossBarColor.YELLOW : BossBarColor.GREEN);
         // So ele e quem esta por perto veem a barra.
         List<ServerPlayer> veem = new ArrayList<>();
         for (ServerPlayer o : todos) {
@@ -173,101 +130,36 @@ public final class Formigas implements ModInitializer {
         }
         for (ServerPlayer o : new ArrayList<>(pc.barra.getPlayers())) if (!veem.contains(o)) pc.barra.removePlayer(o);
         for (ServerPlayer o : veem) pc.barra.addPlayer(o);
-
-        if (pc.segundos % 30 == 0) gravar(j.getUUID(), pc);
     }
 
-    private static void superaqueceu(MinecraftServer s, ServerPlayer j, Pc pc, boolean deVerdade) {
-        long cozidas = 30 + SORTE.nextInt(71);
-        pc.mortas += cozidas;
-        pc.travadas++;
-        double pico = pc.temp;
-        if (!deVerdade) pc.temp = 60;
+    /** Avisa todo mundo quando piora. A mesma fase so se repete depois de 10 minutos: um PC pode ficar horas quente. */
+    private static void esquentou(MinecraftServer s, ServerPlayer j, Pc pc, int temp) {
+        long agora = System.currentTimeMillis();
+        if (pc.fase <= pc.pior && agora - pc.avisou < ENTRE_AVISOS) return;
+        pc.pior = Math.max(pc.pior, pc.fase);
+        pc.avisou = agora;
+        Component culpa = Component.translatable("formigas.culpa." + pc.fase + "." + SORTE.nextInt(FRASES));
+        falar(s, Component.translatable("formigas.quente", nome(j), "" + temp, culpa), pc.fase > AVISA ? ChatFormatting.RED : ChatFormatting.GOLD);
+        if (pc.fase == AVISA) return;
+        j.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 15));
+        j.connection.send(new ClientboundSetSubtitleTextPacket(culpa));
+        j.connection.send(new ClientboundSetTitleTextPacket(Component.literal(temp + " °C").withStyle(ChatFormatting.RED)));
         j.level().sendParticles(ParticleTypes.LARGE_SMOKE, j.getX(), j.getY() + 1, j.getZ(), 60, 0.5, 0.8, 0.5, 0.03);
         j.level().playSound(null, j.getX(), j.getY(), j.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1, 0.8f);
-        titulo(j, Component.translatable("formigas.quente"), Component.translatable("formigas.de_uma_vez", formigas(cozidas)), ChatFormatting.RED);
-        // No chat de todos, no maximo uma vez a cada 10 minutos.
-        long agora = System.currentTimeMillis();
-        if (agora - pc.avisou >= 600_000) {
-            pc.avisou = agora;
-            falar(s, Component.translatable(deVerdade ? "formigas.pico_real" : "formigas.pico",
-                    nome(j), "" + Math.round(pico), formigas(cozidas)), ChatFormatting.RED);
-        }
-        gravar(j.getUUID(), pc);
     }
 
-    /** Temperatura medida no PC dele nos ultimos 20 segundos, ou -1. */
-    private static double real(UUID id) {
+    /** Temperatura medida no PC nos ultimos 20 segundos, a maior entre processador e placa de video, ou -1. */
+    private static int real(UUID id) {
         if (FabricLoader.getInstance().getObjectShare().get("pc-do-jogador:temperaturas") instanceof Map<?, ?> m
-                && m.get(id) instanceof long[] v && System.currentTimeMillis() - v[1] < 20_000) return v[0];
+                && m.get(id) instanceof long[] v && System.currentTimeMillis() - v[1] < 20_000) return (int) v[0];
         return -1;
-    }
-
-    private static Component cargo(long mortas) {
-        int c = 0;
-        while (c < MARCOS.length && mortas >= MARCOS[c]) c++;
-        return Component.translatable("formigas.cargo." + c);
     }
 
     private static String nome(ServerPlayer j) {
         return j.getScoreboardName();
     }
 
-    private static Component formigas(long n) {
-        return Component.translatable(n == 1 ? "formigas.morta" : "formigas.mortas", String.format(Locale.ROOT, "%,d", n).replace(',', ' '));
-    }
-
     private static void falar(MinecraftServer s, MutableComponent texto, ChatFormatting cor) {
         s.getPlayerList().broadcastSystemMessage(texto.withStyle(cor), false);
-    }
-
-    private static void titulo(ServerPlayer j, MutableComponent grande, Component pequeno, ChatFormatting cor) {
-        j.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 15));
-        j.connection.send(new ClientboundSetSubtitleTextPacket(pequeno));
-        j.connection.send(new ClientboundSetTitleTextPacket(grande.withStyle(cor)));
-    }
-
-    private static Properties tudo() {
-        Properties p = new Properties();
-        if (Files.exists(arquivo)) {
-            try (Reader r = Files.newBufferedReader(arquivo)) {
-                p.load(r);
-            } catch (Exception e) {
-                System.err.println("[Formigas] " + e);
-            }
-        }
-        return p;
-    }
-
-    private static Pc ler(UUID id) {
-        Pc pc = new Pc();
-        String[] v = tudo().getProperty(id.toString(), "").split(";");
-        try {
-            if (v.length == 3) {
-                long mortas = Long.parseLong(v[0]), travadas = Long.parseLong(v[1]);
-                double temp = Double.parseDouble(v[2]);
-                pc.mortas = mortas;
-                pc.travadas = travadas;
-                pc.temp = temp;
-            }
-        } catch (NumberFormatException e) {
-            System.err.println("[Formigas] " + e);
-        }
-        return pc;
-    }
-
-    /** formigas.properties: uuid=mortas;superaquecimentos;temperatura */
-    private static void gravar(UUID id, Pc pc) {
-        try {
-            Properties p = tudo();
-            p.setProperty(id.toString(), pc.mortas + ";" + pc.travadas + ";" + String.format(Locale.ROOT, "%.1f", pc.temp));
-            Path novo = arquivo.resolveSibling("formigas.properties.novo");
-            try (Writer w = Files.newBufferedWriter(novo)) {
-                p.store(w, null);
-            }
-            Files.move(novo, arquivo, StandardCopyOption.REPLACE_EXISTING);
-        } catch (Exception e) {
-            System.err.println("[Formigas] " + e);
-        }
     }
 }

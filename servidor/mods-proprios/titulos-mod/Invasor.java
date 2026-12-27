@@ -4,14 +4,18 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -19,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -30,9 +35,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Unit;
 import net.minecraft.world.BossEvent.BossBarColor;
 import net.minecraft.world.BossEvent.BossBarOverlay;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -46,6 +53,9 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.cubemob.Slime;
+import net.minecraft.world.entity.monster.illager.Evoker;
+import net.minecraft.world.entity.projectile.EvokerFangs;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.Item;
@@ -54,6 +64,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -65,23 +76,51 @@ final class Invasor {
     private static final int RAIO_DO_MAPA = 3000, LONGE_DO_SPAWN = 200, LONGE_DE_CASA = 150;
     private static final int PERTO_DE_ALGUEM = 300, ATE = 1200;          // para dar tempo de chegar a pe
     private static final int ACORDA = 150, ESPERA = 600;                 // blocos e segundos
-    private static final int PRIMEIRO = 20 * 60, INTERVALO = 60 * 60;    // segundos com alguem jogando
+    private static final int PRIMEIRO = 15 * 60, INTERVALO = 30 * 60;    // segundos com alguem jogando
     private static final long TERRENO_USADO = 20 * 60 * 20;              // 20 minutos de gente por perto: pode ser casa
     static final String MARCA = "titulos_invasor", LACAIO = "titulos_lacaio";
 
-    private static final int[] SORTEIO = {35, 27, 20, 12, 6};            // chance de cada nivel, em %
+    private static final int[] SORTEIO = {30, 25, 20, 15, 10};           // chance de cada nivel, em %
     private static final double[] VIDA = {80, 180, 380, 700, 1000}, DANO = {5, 8, 12, 17, 23}, ARMADURA = {2, 6, 10, 15, 20};
     private static final double[] TAMANHO = {1.3, 1.5, 1.8, 2.1, 2.5}, VELOCIDADE = {0.27, 0.29, 0.31, 0.33, 0.35};
+    // Do nivel 3 em diante, e preciso lutar bem: ele desvia, recua, bate no chao e tira o escudo de quem se defende.
+    private static final int[] DESVIA = {0, 0, 20, 30, 40};              // % das flechas
+    private static final int[] RECUA = {0, 0, 5, 4, 3};                  // golpes de perto que aguenta antes de sair
+    private static final int[] PANCADA = {0, 0, 12, 10, 8};              // segundos entre uma e outra
+    private static final double[] PANCADA_RAIO = {0, 0, 5, 6, 7}, PANCADA_ALTO = {0, 0, 0.8, 1, 1.2};
+    private static final int RUGIDO = 14, SEM_ESCUDO = 5;                // segundos. O rugido e so do nivel 5
     private static final int[] XP = {100, 300, 700, 1500, 3000};
 
     enum Tipo {
         ROTTEN_KING(EntityTypes.ZOMBIE), STORM_ARCHER(EntityTypes.SKELETON), PHANTOM_SPIDER(EntityTypes.SPIDER),
-        EXECUTIONER(EntityTypes.WITHER_SKELETON), WARLORD(EntityTypes.VINDICATOR);
+        EXECUTIONER(EntityTypes.WITHER_SKELETON), WARLORD(EntityTypes.VINDICATOR), INVOKER(EntityTypes.EVOKER),
+        EMBER_TYRANT(EntityTypes.BLAZE, 1), IRON_COLOSSUS(EntityTypes.IRON_GOLEM, 0.8), PLAGUE_WITCH(EntityTypes.WITCH, 1), WAR_BEAR(EntityTypes.POLAR_BEAR, 1),
+        FROST_LORD(EntityTypes.STRAY, 1), DROWNED_CAPTAIN(EntityTypes.DROWNED, 1), WALKING_BOMB(EntityTypes.CREEPER, 1), MIRROR_MASTER(EntityTypes.ILLUSIONER, 1),
+        GELATIN_KING(EntityTypes.SLIME, 1), SAND_PHARAOH(EntityTypes.HUSK, 1);
 
         final EntityType<? extends Mob> bicho;
+        final boolean nosso;       // luta pelas regras de Chefes, e nao pela inteligencia do jogo
+        final double pressa;
 
         Tipo(EntityType<? extends Mob> bicho) {
             this.bicho = bicho;
+            nosso = false;
+            pressa = name().equals("ROTTEN_KING") ? 1.25 : 1;
+        }
+
+        Tipo(EntityType<? extends Mob> bicho, double pressa) {
+            this.bicho = bicho;
+            this.pressa = pressa;
+            nosso = true;
+        }
+
+        /** Bicho que ja e grande cresce menos. O slime usado e o menor, que nao se divide ao morrer. */
+        double tamanho(double t) {
+            return switch (this) {
+                case PHANTOM_SPIDER, IRON_COLOSSUS, WAR_BEAR -> 1 + (t - 1) * 0.6;
+                case GELATIN_KING -> t * 2.6;
+                default -> t;
+            };
         }
 
         MutableComponent nome() {
@@ -96,7 +135,16 @@ final class Invasor {
     private static boolean acordado;
     private static ServerBossEvent barra;
     private static BlockPos lugar;     // escolhido, esperando o mapa carregar
+    private static final List<Tipo> FILA = new ArrayList<>();      // sai um de cada antes de repetir
+    private static int golpes, recuou, preparo, curando, ultimaPancada;
+    private static boolean sair, furia, fugiu;
+    private static Vec3 rugido;    // para onde o rugido vai, marcado 2 segundos antes
     private static Vec3 raio;      // onde o raio do Senhor da Guerra vai cair no proximo segundo
+
+    /** "80, 180, 380, 700, 1000", para o guia. */
+    static String vidas() {
+        return Arrays.stream(VIDA).mapToObj(v -> "" + (int) v).collect(Collectors.joining(", "));
+    }
 
     static boolean ehEle(Entity e) {
         return e == ele;
@@ -113,12 +161,37 @@ final class Invasor {
                         return 1;
                     })));
         });
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, golpe, quanto) -> {
+            if (e != ele || !acordado || !(golpe.getDirectEntity() instanceof AbstractArrow a) || a.getOwner() == ele || SORTE.nextInt(100) >= DESVIA[nivel - 1]) return true;
+            desviar(a);
+            return false;
+        });
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, golpe, quanto) -> e != ele || Chefes.leva(golpe));
+        // Isqueiro acenderia a Bomba Ambulante, que ai quebraria blocos de verdade.
+        UseEntityCallback.EVENT.register((quem, mundo, mao, alvo, onde) -> alvo == ele && ele != null ? InteractionResult.FAIL : InteractionResult.PASS);
         ServerLivingEntityEvents.AFTER_DAMAGE.register((e, golpe, bruto, tirou, bloqueou) -> {
             if (e == ele && !acordado) acordar();
+            if (e == ele) Chefes.levou(golpe, tirou);
+            if (e == ele) {
+                curando = 0;
+                if (golpe.getDirectEntity() instanceof ServerPlayer && nivel >= 3 && ++golpes >= RECUA[nivel - 1] && luta - recuou >= 6) sair = true;
+            }
             if (ele != null && golpe.getEntity() == ele) semBater = 0;
+        });
+        // As presas do jogo tem dano fixo e ignoram armadura. As do Invocador batem com a forca do nivel dele, e so em gente.
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, golpe, quanto) -> {
+            if (!(golpe.getDirectEntity() instanceof EvokerFangs f) || !f.entityTags().contains(LACAIO)) return true;
+            if (ele != null && e instanceof ServerPlayer j) j.hurtServer(j.level(), j.damageSources().mobAttack(ele), (float) (dano() * 0.8));
+            return false;
+        });
+        // Um invocador do jogo sempre deixa um totem. O chefe nao: o premio dele vem na janela.
+        LootTableEvents.MODIFY_DROPS.register((tabela, contexto, itens) -> {
+            Entity e = contexto.getOptional(LootContextParams.THIS_ENTITY);
+            if (e != null && e.entityTags().contains(MARCA)) itens.removeIf(i -> i.is(Items.TOTEM_OF_UNDYING));
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((e, golpe) -> {
             if (e == ele) venceram();
+            else if (ele != null && e.entityTags().contains(LACAIO)) Chefes.lacaioMorreu(e, golpe);
         });
         ServerLifecycleEvents.SERVER_STARTED.register(s -> {
             ele = null;
@@ -135,7 +208,8 @@ final class Invasor {
     }
 
     private static Tipo sorteado() {
-        return Tipo.values()[SORTE.nextInt(Tipo.values().length)];
+        if (FILA.isEmpty()) FILA.addAll(List.of(Tipo.values()));
+        return FILA.remove(SORTE.nextInt(FILA.size()));
     }
 
     /** /boss spawn: poe um na frente do op, sem esperar a hora. */
@@ -166,6 +240,7 @@ final class Invasor {
     static void tique(MinecraftServer s) {
         if (ele != null) {
             ele.resetFallDistance();      // sem dano de queda, e sem pisotear plantacao
+            if (sair) recuar();
             if (s.getTickCount() % 20 == 0) segundo();
             return;
         }
@@ -230,28 +305,35 @@ final class Invasor {
         base(b, Attributes.ATTACK_DAMAGE, DANO[i]);
         base(b, Attributes.ARMOR, ARMADURA[i]);
         base(b, Attributes.ARMOR_TOUGHNESS, n * 2);
-        base(b, Attributes.SCALE, tipo == Tipo.PHANTOM_SPIDER ? 1 + (TAMANHO[i] - 1) * 0.6 : TAMANHO[i]);
-        base(b, Attributes.MOVEMENT_SPEED, VELOCIDADE[i] * (tipo == Tipo.ROTTEN_KING ? 1.25 : 1));
+        base(b, Attributes.SCALE, tipo.tamanho(TAMANHO[i]));
+        base(b, Attributes.MOVEMENT_SPEED, VELOCIDADE[i] * tipo.pressa);
         base(b, Attributes.KNOCKBACK_RESISTANCE, 0.2 * n);
         base(b, Attributes.FOLLOW_RANGE, 64);
         base(b, Attributes.STEP_HEIGHT, 1.1);
         b.setHealth(b.getMaxHealth());
-        if (tipo != Tipo.PHANTOM_SPIDER) {
+        if (!tipo.nosso && tipo != Tipo.PHANTOM_SPIDER || tipo == Tipo.FROST_LORD || tipo == Tipo.DROWNED_CAPTAIN || tipo == Tipo.SAND_PHARAOH) {
             // O capacete tambem evita que pegue fogo de dia.
             vestir(b, EquipmentSlot.HEAD, n < 3 ? Items.IRON_HELMET : n < 5 ? Items.DIAMOND_HELMET : Items.NETHERITE_HELMET);
             vestir(b, EquipmentSlot.MAINHAND, switch (tipo) {
                 case STORM_ARCHER -> Items.BOW;
                 case EXECUTIONER -> Items.NETHERITE_SWORD;
                 case WARLORD -> Items.NETHERITE_AXE;
+                case FROST_LORD -> Items.DIAMOND_SWORD;
+                case DROWNED_CAPTAIN -> Items.TRIDENT;
+                case SAND_PHARAOH -> Items.GOLDEN_SPEAR;
                 default -> Items.AIR;
             });
         }
         b.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, MobEffectInstance.INFINITE_DURATION, 0, true, false));
+        // Os feiticos sao os nossos, em segundo(). Do jogo, fica so o jeito de andar e de fugir de quem chega perto.
+        if (tipo == Tipo.INVOKER) b.removeAllGoals(g -> g.getClass().getEnclosingClass() == Evoker.class);
         b.setCustomName(titulo().withStyle(ChatFormatting.DARK_RED));
         ele = b;
+        Chefes.nasceu(b, t, n);
         acordado = false;
-        sozinho = luta = semBater = 0;
-        raio = null;
+        sozinho = luta = semBater = golpes = recuou = preparo = curando = ultimaPancada = 0;
+        sair = furia = fugiu = false;
+        raio = rugido = null;
         barra = new ServerBossEvent(UUID.randomUUID(), titulo(), BossBarColor.RED, BossBarOverlay.NOTCHED_10);
         m.addFreshEntity(b);
         dizer(m.getServer(), "titulos.chefe_nasceu", ChatFormatting.GOLD, titulo(), "" + p.getX(), "" + p.getZ(), "" + ESPERA / 60);
@@ -319,7 +401,7 @@ final class Invasor {
 
     // ---- luta
 
-    private static List<ServerPlayer> perto(double blocos) {
+    static List<ServerPlayer> perto(double blocos) {
         List<ServerPlayer> p = new ArrayList<>();
         for (ServerPlayer j : ((ServerLevel) ele.level()).players()) {
             if (j.isAlive() && !j.isSpectator() && Math.hypot(j.getX() - ele.getX(), j.getZ() - ele.getZ()) <= blocos) p.add(j);
@@ -365,14 +447,15 @@ final class Invasor {
         semBater++;
         ele.setTarget(alvo);
         double longe = alvo.distanceTo(ele);
+        Chefes.cair(m);
+        if (dificil(m, alvo, longe)) return;
         // Vem atras de quem esta longe, e alcanca quem subiu num pilar ou se fechou num buraco.
-        if (longe > 40 ? luta % 3 == 0 : ele.isInWater() || semBater >= 10 && tipo != Tipo.STORM_ARCHER) {
+        if (longe > 40 ? luta % 3 == 0 : ele.isInWater() || semBater >= 10 && tipo != Tipo.STORM_ARCHER && tipo != Tipo.INVOKER && !Chefes.longe(tipo)) {
             pular(longe > 40 ? ele.position().add(alvo.position().subtract(ele.position()).normalize().scale(32)) : alvo.position(), longe > 40 ? 2 : 3);
             semBater = 0;
         }
         if (longe > 40) return;
-        boolean fraco = ele.getHealth() < ele.getMaxHealth() * 0.3f;
-        int pressa = fraco && nivel >= 4 ? 1 : 0;      // nos niveis altos, fica mais agressivo no fim
+        int pressa = furia ? 1 : 0;
         switch (tipo) {
             case ROTTEN_KING -> {
                 if (luta % (7 - nivel / 2 - pressa) == 0 && longe > 4) saltar(alvo);
@@ -403,18 +486,160 @@ final class Invasor {
                 if (raio != null) m.sendParticles(ParticleTypes.ELECTRIC_SPARK, raio.x, raio.y + 0.2, raio.z, 60, 1.2, 0.1, 1.2, 0.05);
                 if (luta % 6 == 3 && longe > 5) saltar(alvo);
             }
+            case INVOKER -> {
+                if (nivel >= 4 && luta % 10 == 5 && longe > 6) {
+                    puxar(alvo);
+                    presasEmVolta(18);
+                } else if (luta % (6 - nivel / 2 - pressa) == 0) {
+                    if (longe < 5) presasEmVolta(8);
+                    else presasEmLinha(alvo, nivel >= 3 ? 3 : 1);
+                }
+                if (nivel >= 2 && luta % 12 == 0) pular(alvo.position(), 12);
+                if (nivel >= 3 && luta % 20 == 0) chamar(EntityTypes.VEX, nivel - 1);
+            }
+            default -> Chefes.segundo(m, alvo, longe, pressa);
         }
     }
 
-    private static double dano() {
+    /** Quem trocou o idioma ve a barra sumir e voltar, com o nome traduzido. */
+    static void traduzir(ServerPlayer j) {
+        if (barra == null || !barra.getPlayers().contains(j)) return;
+        barra.removePlayer(j);
+        barra.addPlayer(j);
+    }
+
+    // ---- do nivel 3 em diante
+
+    /** Devolve se ele esta ocupado com um destes golpes, e nao ataca do jeito normal neste segundo. */
+    private static boolean dificil(ServerLevel m, ServerPlayer alvo, double longe) {
+        if (nivel < 3) return false;
+        double vida = ele.getHealth() / ele.getMaxHealth();
+        if (nivel >= 4 && !furia && vida <= 0.5) {
+            furia = true;
+            barra.setColor(BossBarColor.PURPLE);
+            base(ele, Attributes.MOVEMENT_SPEED, ele.getAttributeBaseValue(Attributes.MOVEMENT_SPEED) * 1.15);
+            m.playSound(null, ele.getX(), ele.getY(), ele.getZ(), SoundEvents.WARDEN_ROAR, SoundSource.HOSTILE, 3, 1);
+            for (ServerPlayer j : perto(8)) empurrar(j, 1.6, 0.5);
+        }
+        if (nivel == 5 && !fugiu && vida <= 0.25) {
+            // Uma vez por luta: foge e se cura ate alguem acertar ele.
+            fugiu = true;
+            curando = 8;
+            pular(ele.position(), 22);
+        }
+        if (curando > 0) {
+            curando--;
+            ele.heal(ele.getMaxHealth() * 0.02f);
+            m.sendParticles(ParticleTypes.HEART, ele.getX(), ele.getY() + ele.getBbHeight(), ele.getZ(), 4, 0.6, 0.3, 0.6, 0);
+        }
+        if (preparo > 0) {
+            ele.getNavigation().stop();
+            if (--preparo > 0) return true;
+            if (rugido != null) rugir(m);
+            else pancada(m);
+            return true;
+        }
+        if (nivel == 5 && luta % RUGIDO == 0 && longe <= 24) {
+            preparo = 2;
+            rugido = alvo.position().add(0, 1, 0);
+            m.playSound(null, ele.getX(), ele.getY(), ele.getZ(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.HOSTILE, 3, 1);
+            m.sendParticles(ParticleTypes.SCULK_SOUL, rugido.x, rugido.y, rugido.z, 40, 0.8, 0.8, 0.8, 0.02);
+            return true;
+        }
+        if (luta - ultimaPancada >= PANCADA[nivel - 1] - (furia ? 2 : 0) && longe <= PANCADA_RAIO[nivel - 1] + 2) {
+            ultimaPancada = luta;
+            preparo = 1;
+            double r = PANCADA_RAIO[nivel - 1];
+            for (int i = 0; i < 48; i++) {
+                double v = Math.PI * 2 * i / 48;
+                m.sendParticles(ParticleTypes.FLAME, ele.getX() + Math.cos(v) * r, ele.getY() + 0.2, ele.getZ() + Math.sin(v) * r, 1, 0, 0, 0, 0);
+            }
+            m.playSound(null, ele.getX(), ele.getY(), ele.getZ(), SoundEvents.BREEZE_JUMP, SoundSource.HOSTILE, 3, 0.5f);
+            return true;
+        }
+        return false;
+    }
+
+    /** Bate no chao um segundo depois do circulo de fogo. Pega quem estiver dentro e com o pe no chao: pular ou sair salva. */
+    private static void pancada(ServerLevel m) {
+        double r = PANCADA_RAIO[nivel - 1];
+        var chao = new BlockParticleOption(ParticleTypes.BLOCK, m.getBlockState(ele.blockPosition().below()));
+        m.sendParticles(chao, ele.getX(), ele.getY() + 0.3, ele.getZ(), 300, r / 2, 0.2, r / 2, 0.3);
+        m.sendParticles(ParticleTypes.EXPLOSION, ele.getX(), ele.getY() + 0.3, ele.getZ(), 6, r / 3, 0.1, r / 3, 0);
+        m.playSound(null, ele.getX(), ele.getY(), ele.getZ(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.HOSTILE, 3, 0.7f);
+        for (ServerPlayer j : perto(r)) {
+            if (!j.onGround() || Math.abs(j.getY() - ele.getY()) > 3) continue;
+            tirarEscudo(j);
+            j.hurtServer(m, m.damageSources().mobAttack(ele), (float) (dano() * 0.7));
+            empurrar(j, 0.4, PANCADA_ALTO[nivel - 1]);
+        }
+    }
+
+    /** Escudo sozinho nao resolve: a pancada e o rugido deixam ele sem funcionar por uns segundos, como um machado. */
+    private static void tirarEscudo(ServerPlayer j) {
+        if (!j.isBlocking()) return;
+        j.getCooldowns().addCooldown(j.getUseItem(), SEM_ESCUDO * 20);
+        j.stopUsingItem();
+        j.level().playSound(null, j.getX(), j.getY(), j.getZ(), SoundEvents.SHIELD_BREAK.value(), SoundSource.PLAYERS, 1, 0.9f);
+    }
+
+    /** Em linha reta para onde a pessoa estava 2 segundos antes. Passa por parede e por armadura: tem que sair da frente. */
+    private static void rugir(ServerLevel m) {
+        Vec3 de = ele.getEyePosition(), linha = rugido.subtract(de);
+        rugido = null;
+        double longe = Math.min(26, linha.length() + 4);
+        linha = linha.normalize();
+        for (double d = 1; d < longe; d++) m.sendParticles(ParticleTypes.SONIC_BOOM, de.x + linha.x * d, de.y + linha.y * d, de.z + linha.z * d, 1, 0, 0, 0, 0);
+        m.playSound(null, ele.getX(), ele.getY(), ele.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 3, 1);
+        for (ServerPlayer j : perto(30)) {
+            Vec3 ate = j.position().add(0, 1, 0).subtract(de);
+            double frente = ate.dot(linha);
+            if (frente < 0 || frente > longe || ate.subtract(linha.scale(frente)).length() > 1.6) continue;
+            tirarEscudo(j);
+            j.hurtServer(m, m.damageSources().sonicBoom(ele), 10);
+            empurrar(j, 1.5, 0.5);
+        }
+    }
+
+    private static void desviar(AbstractArrow a) {
+        Vec3 v = a.getDeltaMovement().multiply(1, 0, 1).normalize();
+        double lado = SORTE.nextBoolean() ? 0.8 : -0.8;
+        ele.setDeltaMovement(-v.z * lado, 0.25, v.x * lado);
+        ele.needsSync = true;
+        ServerLevel m = (ServerLevel) ele.level();
+        m.sendParticles(ParticleTypes.CLOUD, ele.getX(), ele.getY() + 1, ele.getZ(), 12, 0.3, 0.6, 0.3, 0.02);
+        m.playSound(null, ele.getX(), ele.getY(), ele.getZ(), SoundEvents.BREEZE_SLIDE, SoundSource.HOSTILE, 1.5f, 1.4f);
+    }
+
+    /** Depois de apanhar de perto, sai de alcance: o arqueiro e a aranha somem, os outros pulam para tras. */
+    private static void recuar() {
+        sair = false;
+        golpes = 0;
+        recuou = luta;
+        if (tipo == Tipo.STORM_ARCHER || tipo == Tipo.PHANTOM_SPIDER || tipo == Tipo.INVOKER || Chefes.longe(tipo)) {
+            pular(ele.position(), tipo == Tipo.PHANTOM_SPIDER ? 8 : 14);
+            return;
+        }
+        if (ele.getTarget() == null) return;
+        Vec3 d = ele.position().subtract(ele.getTarget().position()).multiply(1, 0, 1).normalize();
+        ele.setDeltaMovement(d.x * 1.3, 0.45, d.z * 1.3);
+        ele.needsSync = true;
+        ((ServerLevel) ele.level()).playSound(null, ele.getX(), ele.getY(), ele.getZ(), SoundEvents.BREEZE_JUMP, SoundSource.HOSTILE, 1.5f, 1.2f);
+    }
+
+    static void armadura(boolean tem) {
+        base(ele, Attributes.ARMOR, tem ? ARMADURA[nivel - 1] : 0);
+    }
+
+    static double dano() {
         return DANO[nivel - 1];
     }
 
-    private static void efeito(ServerPlayer j, Holder<MobEffect> qual, int segundos, int forca) {
+    static void efeito(ServerPlayer j, Holder<MobEffect> qual, int segundos, int forca) {
         j.addEffect(new MobEffectInstance(qual, segundos * 20, forca), ele);
     }
 
-    private static void saltar(ServerPlayer alvo) {
+    static void saltar(ServerPlayer alvo) {
         Vec3 d = alvo.position().subtract(ele.position());
         double h = Math.max(1, d.horizontalDistance()), forca = Math.min(1.9, 0.35 + h * 0.11);
         ele.setDeltaMovement(d.x / h * forca, 0.45, d.z / h * forca);
@@ -442,7 +667,7 @@ final class Invasor {
         }
     }
 
-    private static void chamar(EntityType<? extends Mob> qual, int quantos) {
+    static void chamar(EntityType<? extends Mob> qual, int quantos) {
         ServerLevel m = (ServerLevel) ele.level();
         int vivos = m.getEntities((Entity) null, ele.getBoundingBox().inflate(48), e -> e.entityTags().contains(LACAIO)).size();
         for (int i = vivos; i < quantos; i++) {
@@ -451,6 +676,7 @@ final class Invasor {
             b.addTag(LACAIO);
             b.snapTo(ele.getX() + SORTE.nextDouble() * 2 - 1, ele.getY() + 0.1, ele.getZ() + SORTE.nextDouble() * 2 - 1);
             b.setCanPickUpLoot(false);
+            if (b instanceof Slime g) g.setSize(2, true);
             m.addFreshEntity(b);
             b.setTarget(ele.getTarget());
         }
@@ -489,16 +715,55 @@ final class Invasor {
         }
     }
 
-    private static void puxar(ServerPlayer j) {
+    static void puxar(ServerPlayer j) {
         empurrar(j, -Math.min(2, j.distanceTo(ele) * 0.16), 0.35);
         ServerLevel m = (ServerLevel) ele.level();
         m.playSound(null, j.getX(), j.getY(), j.getZ(), SoundEvents.TRIDENT_RIPTIDE_1.value(), SoundSource.HOSTILE, 1, 0.7f);
     }
 
-    private static void empurrar(ServerPlayer j, double forca, double alto) {
+    static void empurrar(ServerPlayer j, double forca, double alto) {
         Vec3 d = j.position().subtract(ele.position()).multiply(1, 0, 1).normalize();
         j.push(d.x * forca, alto, d.z * forca);
         j.connection.send(new ClientboundSetEntityMotionPacket(j));
+    }
+
+    /** Presas que sobem do chao uma depois da outra, na direcao da pessoa. Sair para o lado salva. */
+    private static void presasEmLinha(ServerPlayer alvo, int linhas) {
+        double reto = Math.atan2(alvo.getZ() - ele.getZ(), alvo.getX() - ele.getX());
+        int quantas = (int) Math.min(24, alvo.distanceTo(ele) + 4);
+        for (int l = 0; l < linhas; l++) {
+            double v = reto + (l - (linhas - 1) / 2.0) * 0.35;
+            for (int i = 1; i <= quantas; i++) presa(ele.getX() + Math.cos(v) * i * 1.25, ele.getZ() + Math.sin(v) * i * 1.25, alvo.getY(), v, 6 + i);
+        }
+        feitico();
+    }
+
+    /** Tres aneis em volta dele, de dentro para fora. */
+    private static void presasEmVolta(int espera) {
+        for (int anel = 1; anel <= 3; anel++) {
+            int quantas = anel * 6;
+            for (int i = 0; i < quantas; i++) {
+                double v = Math.PI * 2 * i / quantas;
+                presa(ele.getX() + Math.cos(v) * anel * 1.5, ele.getZ() + Math.sin(v) * anel * 1.5, ele.getY(), v, espera + anel * 3);
+            }
+        }
+        feitico();
+    }
+
+    private static void presa(double x, double z, double alturaDoAlvo, double v, int espera) {
+        ServerLevel m = (ServerLevel) ele.level();
+        for (int y = Mth.floor(Math.max(ele.getY(), alturaDoAlvo)) + 1; y >= Math.min(ele.getY(), alturaDoAlvo) - 3; y--) {
+            BlockPos p = BlockPos.containing(x, y, z);
+            if (!m.getBlockState(p.below()).isFaceSturdy(m, p.below(), Direction.UP) || !m.getBlockState(p).getCollisionShape(m, p).isEmpty()) continue;
+            EvokerFangs f = new EvokerFangs(m, x, y, z, (float) v, espera, ele);
+            f.addTag(LACAIO);
+            m.addFreshEntity(f);
+            return;
+        }
+    }
+
+    private static void feitico() {
+        ((ServerLevel) ele.level()).playSound(null, ele.getX(), ele.getY(), ele.getZ(), SoundEvents.EVOKER_PREPARE_ATTACK, SoundSource.HOSTILE, 2, 1);
     }
 
     /** O raio e so visual, para nao botar fogo em nada. O dano e nosso, com um segundo de aviso no chao. */

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "titulos",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "Titulos",
   "description": "Tarefas com niveis, recompensas no altar do lobby e titulo ao lado do nick. Chefes de evento pelo mapa. Comandos /tasks, /badge e /boss.",
   "environment": "server",

@@ -31,6 +31,7 @@ final class Ficha {
     String diaDasCompras;
     final Map<String, JsonElement> runas = new LinkedHashMap<>(); // o que esta guardado no espaco de runas
     String tag;
+    boolean guia;                                                // ja ganhou o livro do guia
     int chefes, colheitas, flechadas, desafios;
     final Set<String> estruturas = new LinkedHashSet<>();
     long salvou;                                                 // quando o Imortal pode evitar a morte de novo
@@ -73,7 +74,7 @@ final class Ficha {
 
     private static final class Arquivo {
         List<Map<String, Object>> tarefas;                       // nomes e metas, para o painel
-        Lugar altar, mercador;
+        Lugar altar, mercador, guia;
         Map<String, Ficha> jogadores = new LinkedHashMap<>();
     }
 
@@ -116,6 +117,15 @@ final class Ficha {
 
     static void mercador(Lugar l) {
         tudo.mercador = l;
+        mudou();
+    }
+
+    static Lugar guiaDoLobby() {
+        return tudo.guia;
+    }
+
+    static void guiaDoLobby(Lugar l) {
+        tudo.guia = l;
         mudou();
     }
 
