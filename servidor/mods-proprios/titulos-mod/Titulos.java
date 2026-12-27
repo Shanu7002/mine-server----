@@ -54,6 +54,7 @@ public final class Titulos implements ModInitializer {
                     .then(Commands.literal("set").executes(c -> Mercador.marcar(c.getSource().getPlayerOrException())))
                     .then(Commands.literal("unset").executes(c -> Mercador.desmarcar(c.getSource()))))
                     .then(entrega())
+                    .then(nivel())
                     .then(Commands.literal("altar").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                     .then(Commands.literal("set").executes(c -> Altar.marcar(c.getSource().getPlayerOrException())))
                     .then(Commands.literal("unset").executes(c -> Altar.desmarcar(c.getSource())))));
@@ -88,6 +89,26 @@ public final class Titulos implements ModInitializer {
                             .executes(c -> dar(EntityArgument.getPlayer(c, "player"), t, IntegerArgumentType.getInteger(c, "level"))))));
         }
         return tudo;
+    }
+
+    /** /tasks level: so op. Define o nivel de alguem, de 0 a 5, para cima ou para baixo. */
+    private static LiteralArgumentBuilder<CommandSourceStack> nivel() {
+        var tudo = Commands.literal("level").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
+        for (Caminho t : Caminho.values()) {
+            tudo.then(Commands.literal(t.name().toLowerCase(Locale.ROOT)).then(Commands.argument("level", IntegerArgumentType.integer(0, Caminho.NIVEIS))
+                    .executes(c -> definir(c.getSource(), c.getSource().getPlayerOrException(), t, IntegerArgumentType.getInteger(c, "level")))
+                    .then(Commands.argument("player", EntityArgument.player())
+                            .executes(c -> definir(c.getSource(), EntityArgument.getPlayer(c, "player"), t, IntegerArgumentType.getInteger(c, "level"))))));
+        }
+        return tudo;
+    }
+
+    private static int definir(CommandSourceStack quem, ServerPlayer j, Caminho t, int nivel) {
+        t.definir(j, Ficha.de(j.getUUID()), nivel);
+        conferir(j);
+        Ficha.gravar();
+        quem.sendSuccess(() -> Component.translatable("titulos.nivel_definido", j.getScoreboardName(), "" + nivel, t.nome(0)), true);
+        return 1;
     }
 
     private static int dar(ServerPlayer j, Caminho t, int nivel) {

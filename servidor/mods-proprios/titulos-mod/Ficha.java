@@ -29,6 +29,7 @@ final class Ficha {
     final Map<String, Double> feito = new LinkedHashMap<>();     // progresso, para o painel
     final Map<String, Integer> compras = new LinkedHashMap<>();  // o que ja comprou hoje do Mercador
     String diaDasCompras;
+    final Map<String, double[]> ajustes = new LinkedHashMap<>(); // do /tasks level: quanto somar ao progresso, e a contagem do jogo naquela hora
     final Map<String, JsonElement> runas = new LinkedHashMap<>(); // o que esta guardado no espaco de runas
     String tag;
     boolean guia;                                                // ja ganhou o livro do guia

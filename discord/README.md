@@ -29,6 +29,7 @@ Em alguns segundos o canal recebe "O painel do servidor vai avisar por aqui". Pa
 | 👹 Chefe de evento | Quando aparece, com o lugar e o nível, e quando é derrotado ou vai embora |
 | ⚠️ O servidor está travando | TPS abaixo de 15 por mais de um minuto. Avisa de novo quando volta ao normal |
 | ⚠️ O backup falhou | Uma vez por backup |
+| 🔄 Servidor atualizado, ⚠️ a atualização não deu certo | Quando chega um commit novo na `main` |
 | 🧪 Teste | Quando começa e, no fim, o resumo |
 
 O chat do jogo e as coordenadas dos jogadores não vão para o Discord. A do chefe vai.

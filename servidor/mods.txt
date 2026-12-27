@@ -56,8 +56,8 @@ e435cf1501109af058353feaab6f9aeded047261  wanderingtradermayleave-26.3.0-2.1.jar
 8f7962199ec8b3fef214b7f81c07fcf2d1eac28f  worldedit-mod-7.4.6.jar  1u6JkXh5/ByRNkO83
 452e7c5cf7686986edfb3339e5439ac971908080  skinrestorer-2.11.1+26.3-fabric.jar  ghrZDhGW/uPYFkQMi
 a7913711d6d0f9845e912f3978be6119de89c1e9  yawp-26.3-fabric-0.6.4-beta2.jar  py6EMmAJ/qt22ACwj
-6f6d505fc78d66a8be0b35ec713ff93e094c57fa  painel-do-servidor-1.3.0.jar  servidor
+5f462b98b81dff6d020adc1ccaa7f8f538ff8e91  painel-do-servidor-1.4.0.jar  servidor
 048dfbbb33e951b3b405a7d8dc0bd0152231d2b5  formigas-1.4.0.jar  servidor
 937262167f38b7a0f275071d973201ac575841e0  pc-do-jogador-1.2.0.jar  servidor
 f01b15e042c138d2b51bf5a27bf909aeb8f6c184  spawn-exato-1.3.0.jar  servidor
-a81bc1902fe14bf49c8231563c2f234e7abc5307  titulos-1.2.0.jar  servidor
+a711e879c6d84ba1d9befe173cc3461f5d5c745a  titulos-1.3.0.jar  servidor

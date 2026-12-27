@@ -100,6 +100,15 @@ def vigia(agora, j, mod, copia):
         d["backup"] = copia["t"]
         if copia["t"] > agora - DIA:
             avisa("⚠️ **O backup falhou.** O mundo continua como estava, mas sem cópia nova.", copia["t"])
+    try:
+        with open(os.path.join(DADOS, "atualizacao.json"), encoding="utf-8") as f:
+            nova = json.load(f)
+        if nova["t"] != d.get("atualizacao"):
+            d["atualizacao"] = nova["t"]
+            if nova["t"] > agora - DIA:
+                avisa(("🔄 **Servidor atualizado:** " if nova["ok"] else "⚠️ **A atualização não deu certo.** ") + limpo(nova["texto"]), nova["t"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass        # ainda nao teve nenhuma
 
 
 def numero(v, casas=1):

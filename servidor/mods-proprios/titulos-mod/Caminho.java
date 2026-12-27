@@ -87,8 +87,32 @@ enum Caminho {
         return ROMANO[nivel];
     }
 
-    /** Vem das estatisticas do proprio jogo. O que ele nao conta como a gente quer fica na Ficha. */
+    /** O progresso da pessoa, ja com o que um op mudou no /tasks level. */
     double feito(ServerPlayer j, Ficha f) {
+        double conta = contado(j, f);
+        double[] a = f.ajustes.get(name());
+        if (a == null) return conta;
+        // A contagem do jogo recomecou do zero, como a do Imortal quando a pessoa morre: o ajuste nao vale mais.
+        if (conta < a[1]) {
+            f.ajustes.remove(name());
+            Ficha.mudou();
+            return conta;
+        }
+        return Math.max(0, conta + a[0]);
+    }
+
+    /** Poe a pessoa no comeco deste nivel, para cima ou para baixo. O progresso segue contando dali. */
+    void definir(ServerPlayer j, Ficha f, int nivel) {
+        double conta = contado(j, f), quer = nivel == 0 ? 0 : metas[nivel - 1];
+        f.ajustes.put(name(), new double[] {quer - conta, conta});
+        f.niveis.put(name(), nivel);
+        // O que ficou acima pode ser conquistado e retirado de novo.
+        if (f.pego(this) > nivel) f.pegos.put(name(), nivel);
+        Ficha.mudou();
+    }
+
+    /** Vem das estatisticas do proprio jogo. O que ele nao conta como a gente quer fica na Ficha. */
+    private double contado(ServerPlayer j, Ficha f) {
         ServerStatsCounter e = j.getStats();
         return switch (this) {
             case WANDERER -> blocos(e, Stats.WALK_ONE_CM, Stats.SPRINT_ONE_CM, Stats.CROUCH_ONE_CM);

@@ -13,6 +13,7 @@ main() {
   bash scripts/conferir-programas.sh
   bash scripts/configurar.sh
   bash scripts/agendar-backup.sh   # logo no comeco: se o repositorio mudou de lugar, o cron tem que saber
+  bash scripts/agendar-atualizacao.sh
   bash scripts/mudar-pasta.sh
   bash scripts/baixar-mods.sh
   bash scripts/parar-servidor.sh

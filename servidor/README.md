@@ -20,6 +20,20 @@ Para atualizar um mod:
 
 O `guardar-config.sh` copia as configurações dos mods para subir aqui.
 
+## Atualização automática
+
+De 5 em 5 minutos, o notebook confere o GitHub. **Commit novo na `main` vai para o servidor sozinho**, então só suba o que já foi testado.
+
+- Só reinicia o jogo se mudou mod, configuração, script ou skin. Com gente jogando, avisa no chat 1 minuto antes.
+- Se a versão nova não ligar em uns 10 minutos, volta para a anterior e não tenta de novo o mesmo commit. O conserto vai num commit novo.
+- O Discord avisa quando atualizou e quando deu errado.
+- Das 4h às 6h não atualiza, por causa do backup.
+- Conferir agora: `bash atualizacao-automatica.sh agora`
+- Ver o que aconteceu na última: `cat dados-painel/atualizacao-automatica.log`
+- Desligar: ponha `ATUALIZACAO_AUTOMATICA=nao` no `.env` e rode o `instalar.sh`
+
+Quem pode mudar a `main` manda no que roda neste notebook. Dê acesso ao repositório só a quem é do grupo.
+
 ## Backup
 
 Ficam no notebook, em `~/mine/backups-minecraft`. O jogo desliga enquanto copia. Os feitos à mão nunca são apagados.
@@ -63,6 +77,7 @@ São 18 caminhos, cada um com 5 níveis: Andarilho, Nadador, Aviador, Minerador,
 - `/tasks`: mostra os níveis, o progresso e se a recompensa já foi retirada, em qualquer lugar.
 - `/runes`: abre o espaço de runas, com 9 lugares, um para cada tipo. Todas valem ao mesmo tempo, e quem morre não perde o que está ali. O botão no inventário é do mod `botao-de-runas`, que vai no instalador dos jogadores; sem ele, o comando funciona igual.
 - `/tasks give TAREFA NÍVEL [NICK]`: só op, para testar. Entrega a recompensa sem contar como retirada.
+- `/tasks level TAREFA NÍVEL [NICK]`: só op. Põe a pessoa no nível que quiser, de 0 a 5, para cima ou para baixo, e o progresso segue dali. A pessoa precisa estar no servidor. Os itens que ela já pegou continuam com ela. Se conquistar o nível de novo, pode retirar a recompensa outra vez.
 - `/badge`: escolhe a tag ao lado do nick, a qualquer hora. O número acompanha o nível atual.
 - **Altar do lobby:** só nele se pega recompensa. Com op, fique onde ele deve ficar e use `/tasks altar set`. Para tirar, `/tasks altar unset`.
 - **Mercador do lobby:** vende itens raros para quem está com a Runa de Comércio, com limite por dia. Com op, `/tasks merchant set` e `/tasks merchant unset`.
