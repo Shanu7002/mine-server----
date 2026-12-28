@@ -4,7 +4,7 @@ O painel abre em `http://IP-DO-TAILSCALE:8080`, só para quem está no Tailscale
 
 | Pasta | O que tem |
 |---|---|
-| `painel/` | A página (`index.html`) e o programa que junta os dados (`painel.py`) |
+| `painel/` | O programa que junta os dados (`painel.py`) e a página: `index.html`, `estilo.css` e um `.js` para cada aba |
 | `painel-mod/` | Código do mod que entrega o ping, o TPS e o lugar de cada um, desenha o mapa e salva as estatísticas |
 | `pc-mod/` | Código do mod opcional que mostra o PC de cada jogador |
 
@@ -12,17 +12,17 @@ Os `.jar` prontos ficam em `servidor/mods-proprios`. O `pc-do-jogador` também f
 
 ## Fazer um teste
 
-Na parte de jogadores, abra a aba **Teste**. Dê um nome, escolha todo mundo ou um jogador só e, se quiser, ponha os minutos. Sem minutos, ele roda até alguém apertar **Parar teste**. O painel mede a cada 5 segundos e guarda os 30 últimos testes para comparar. Não tem senha, então qualquer um do grupo pode começar ou parar um teste.
+Fica no fim da aba **Servidor**. Dê um nome, escolha todo mundo ou um jogador só e, se quiser, ponha os minutos. Sem minutos, ele roda até alguém apertar **Parar teste**. O painel mede a cada 5 segundos e guarda os 30 últimos testes para comparar. Não tem senha, então qualquer um do grupo pode começar ou parar um teste.
 
 ## Perfil do jogador
 
-Clique na cabeça de alguém em **Jogadores**. Mostra visitas, tarefas, estatísticas das 24 horas e do total, chunks explorados e o PC. As visitas e os chunks de cada um só contam a partir da instalação desta versão.
+Na aba **Jogadores**, clique em alguém na lista. Mostra visitas, tarefas, estatísticas das 24 horas e do total, chunks explorados e o PC. As visitas e os chunks de cada um só contam a partir da instalação desta versão.
 
 ## Mapa
 
 O mod desenha por onde os jogadores passam, uma cor por bloco, com o bioma. Fica em `painel-mapa`, dentro do mundo. Cada pedaço é refeito a cada 10 minutos com alguém perto. O que foi explorado antes aparece azul liso até alguém passar de novo.
 
-Os losangos são as Waystones que o servidor conhece, com o nome de cada uma. Os pontos marcados no minimapa ficam só no PC de cada jogador, então não aparecem aqui.
+Os losangos são as Waystones que algum jogador ativou ou colocou, com o nome e a cor da pedra de cada uma. Uma recém-ativada aparece quando o jogo salva, o que leva até 5 minutos. Os pontos marcados no minimapa ficam só no PC de cada jogador, então não aparecem aqui.
 
 ## Skins
 

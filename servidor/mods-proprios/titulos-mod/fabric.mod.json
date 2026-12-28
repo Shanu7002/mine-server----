@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "titulos",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "name": "Titulos",
   "description": "Tarefas com niveis, recompensas no altar do lobby e titulo ao lado do nick. Chefes de evento pelo mapa. Comandos /tasks, /badge e /boss.",
   "environment": "server",
   "entrypoints": { "main": ["minhaserver.titulos.Titulos"] },
-  "depends": { "server_translations_api": "*", "minecraft": "~26.3", "fabric-command-api-v2": "*", "fabric-lifecycle-events-v1": "*", "fabric-entity-events-v1": "*", "fabric-events-interaction-v0": "*" }
+  "depends": { "server_translations_api": "*", "mercador": "*", "minecraft": "~26.3", "fabric-command-api-v2": "*", "fabric-lifecycle-events-v1": "*", "fabric-networking-api-v1": "*", "fabric-entity-events-v1": "*", "fabric-events-interaction-v0": "*" }
 }

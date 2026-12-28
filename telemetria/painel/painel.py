@@ -321,6 +321,13 @@ def tarefas():
                           for u, f in (d.get("jogadores") or {}).items() if isinstance(f, dict) and (f.get("nick") or nomes.get(u))}
 
 
+def nome_do_chefe(ingles):
+    """O registro do jogo vem em ingles. O nome em portugues quem escreve e o mod titulos."""
+    d = ler_json(os.path.join(pasta_mundo(), "titulos.json"), {})
+    nomes = d.get("chefes") if isinstance(d, dict) else None
+    return (nomes or {}).get(ingles.upper().replace(" ", "_"), ingles)
+
+
 def ficha(nome):
     """Tudo de um jogador, para o perfil."""
     d = ler_json(dos_jogadores("stats").get(nome, ""), {}).get("stats", {})
@@ -365,10 +372,6 @@ def de_24h(total):
 REGISTRO = re.compile(r"^\[(?:\S+ )?(\d\d):(\d\d):(\d\d)(?:\.\d+)?\] \[[^\]]*\](?: \[[^\]]*\])?: (?:System chat: )?(.*)$")
 TITULO = re.compile(r"(?:^|(?<= by ))\[[^\]]{1,30}\] (?=\w{2,16}\b)")     # o "[Miner] " que o mod titulos poe antes do nick
 CHEFE = re.compile(r"^Boss level (\d): ([\w ]+?) (?:(appeared) at X (-?\d+), Z (-?\d+)\. .*|was (defeated) by (.+)!|(went) away\.|(died)\.)$")    # do mod titulos
-CHEFES = {"Rotten King": "Rei Podre", "Storm Archer": "Arqueiro da Tormenta", "Phantom Spider": "Aranha Fantasma",
-          "Executioner": "Carrasco", "Warlord": "Senhor da Guerra", "Invoker": "Invocador",
-          "Ember Tyrant": "Tirano das Brasas", "Iron Colossus": "Colosso de Ferro", "Plague Witch": "Bruxa da Peste", "War Bear": "Urso de Guerra", "Frost Lord": "Senhor do Gelo",
-          "Drowned Captain": "Capitão Afogado", "Walking Bomb": "Bomba Ambulante", "Mirror Master": "Mestre dos Espelhos", "Gelatin King": "Rei Gelatina", "Sand Pharaoh": "Faraó das Areias"}
 ENTROU = re.compile(r"^(\w{2,16})(?: \(formerly known as \w+\))? joined the game$")
 SAIU = re.compile(r"^(\w{2,16}) left the game$")
 CAIU = re.compile(r"^(\w{2,16}) lost connection: (.*)$")
@@ -457,7 +460,7 @@ def ler_log():
             continue
         m = CHEFE.match(t)
         if m:
-            quem = f"{CHEFES.get(m[2], m[2])}, nível {m[1]},"
+            quem = f"{nome_do_chefe(m[2])}, nível {m[1]},"
             anota("chefe", None, f"{quem} apareceu em X {m[4]}, Z {m[5]}" if m[3] else f"{quem} foi derrotado por {m[7]}" if m[6]
                   else f"{quem} foi embora" if m[8] else f"{quem} morreu")
             continue
@@ -717,14 +720,18 @@ PASTAS = {"overworld": ["region", "dimensions/minecraft/overworld/region"],
           "the_end": ["DIM1/region", "dimensions/minecraft/the_end/region"]}
 
 
-def visitado(f, inicio, setores):
-    """O jogo conta por quanto tempo teve jogador perto de cada chunk. Zero e chunk so gerado."""
+def ler_chunk(f, lugar):
+    inicio, setores = lugar >> 8, lugar & 255
     f.seek(inicio * 4096)
     tam, tipo = struct.unpack(">IB", f.read(5))
     if tipo not in (1, 2, 3) or not 1 < tam <= setores * 4096:
-        return False
+        return b""
     dados = f.read(tam - 1)
-    dados = zlib.decompress(dados, 47) if tipo != 3 else dados
+    return zlib.decompress(dados, 47) if tipo != 3 else dados
+
+
+def visitado(dados):
+    """O jogo conta por quanto tempo teve jogador perto de cada chunk. Zero e chunk so gerado."""
     k = dados.find(b"\x04\x00\x0dInhabitedTime")
     return k >= 0 and struct.unpack(">q", dados[k + 16:k + 24])[0] > 0
 
@@ -747,7 +754,7 @@ def ler_regiao(arq, r):
             gerados |= 1 << n
             if not explorados >> n & 1 and salvo[n] >= r["t"] - 60:
                 try:
-                    if visitado(f, lugar[n] >> 8, lugar[n] & 255):
+                    if visitado(ler_chunk(f, lugar[n])):
                         explorados |= 1 << n
                 except (OSError, struct.error, zlib.error):
                     pass
@@ -866,24 +873,59 @@ def escrito(c):
     return c.get("text", "") + escrito(c.get("extra", [])) if isinstance(c, dict) else ""
 
 
-pedras = {"mt": 0, "lista": {}}
+def ativadas(arquivos):
+    """As Waystones que cada jogador ativou, juntas."""
+    ids = set()
+    for arq in arquivos:
+        with gzip.open(arq) as f:
+            jogador = nbt(f.read())
+        ids.update(jogador.get("BalmData", {}).get("WaystonesData", {}).get("Waystones", []))
+    return ids
+
+
+def material(dim, x, y, z):
+    """De que a Waystone e feita, como "sandstone". So o bloco gravado no mapa diz."""
+    for pasta in PASTAS.get(dim, []):
+        arq = os.path.join(pasta_mundo(), pasta, f"r.{x >> 9}.{z >> 9}.mca")
+        if not os.path.exists(arq):
+            continue
+        with open(arq, "rb") as f:
+            f.seek(4 * ((z >> 4 & 31) * 32 + (x >> 4 & 31)))
+            chunk = ler_chunk(f, struct.unpack(">I", f.read(4))[0])
+        for secao in nbt(chunk)["sections"] if chunk else []:
+            if secao["Y"] != y >> 4:
+                continue
+            for bloco in secao["block_states"]["palette"]:
+                achou = re.fullmatch(r"waystones:(\w+)_waystone", bloco.get("id", ""))
+                if achou:
+                    return achou[1]
+    return ""
+
+
+pedras = {"versao": None, "lista": {}}
 
 
 def waystones():
-    """Todas as Waystones que o servidor conhece, por dimensao: nome, X, Y e Z. So rele quando o jogo salva."""
-    arq = os.path.join(pasta_mundo(), "data", "waystones", "waystones.dat")
+    """As que algum jogador ativou ou colocou, por dimensao: nome, X, Y, Z e material. So rele quando o jogo salva."""
+    mundo = pasta_mundo()
+    arq = os.path.join(mundo, "data", "waystones", "waystones.dat")
+    jogadores = glob.glob(os.path.join(glob.escape(mundo), "players", "data", "*-*-*-*-*.dat"))
     try:
-        mt = os.stat(arq).st_mtime
-        if mt != pedras["mt"]:
+        versao = {a: os.stat(a).st_mtime for a in [arq, *jogadores]}
+        if versao != pedras["versao"]:
             with gzip.open(arq) as f:
-                dados = nbt(f.read())
-            achou = {}
-            for w in dados["data"]["Waystones"]:
-                if w["Type"].endswith(":waystone"):       # sem as placas de teleporte e afins
-                    achou.setdefault(w["World"].split(":")[-1], []).append([escrito(w.get("NameV2", ""))[:40], *w["BlockPos"]])
-            pedras.update(mt=mt, lista=achou)
-    except (OSError, KeyError, ValueError, IndexError, TypeError, struct.error, EOFError):
-        pass
+                todas = nbt(f.read())["data"]["Waystones"]
+            ids, lista = ativadas(jogadores), {}
+            for w in todas:
+                if not w["Type"].endswith(":waystone"):       # placas de teleporte e afins
+                    continue
+                uid = str(uuid.UUID(bytes=struct.pack(">4i", *w["WaystoneUid"])))
+                if uid in ids or w.get("Origin") == "player":
+                    dim, onde = w["World"].split(":")[-1], w["BlockPos"]
+                    lista.setdefault(dim, []).append([escrito(w.get("NameV2", ""))[:40], *onde, material(dim, *onde)])
+            pedras.update(versao=versao, lista=lista)
+    except (OSError, EOFError, KeyError, struct.error, zlib.error) as e:
+        print("Nao consegui ler as Waystones:", repr(e))
     return pedras["lista"]
 
 
@@ -1054,6 +1096,13 @@ class Pagina(BaseHTTPRequestHandler):
         elif caminho == "/":
             corpo = (ler(os.path.join(AQUI, "index.html")) or "").encode()
             tipo = "text/html; charset=utf-8"
+        elif re.fullmatch(r"/[a-z]+\.(css|js)", caminho):
+            texto = ler(os.path.join(AQUI, caminho[1:]))
+            if texto is None:
+                self.send_error(404)
+                return
+            corpo = texto.encode()
+            tipo = "text/css; charset=utf-8" if caminho.endswith(".css") else "text/javascript; charset=utf-8"
         else:
             self.send_error(404)
             return

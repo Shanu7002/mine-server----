@@ -7,7 +7,6 @@ import com.google.gson.JsonParseException;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,6 +18,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 
 /** O que cada jogador ja conquistou. Tudo em titulos.json, dentro do mundo: mundo novo comeca do zero. */
 final class Ficha {
@@ -45,9 +50,10 @@ final class Ficha {
         return pegos.getOrDefault(c.name(), 0);
     }
 
-    /** O painel mostra o que estiver aqui: tarefa nova aparece la sozinha. */
-    private static List<Map<String, Object>> tarefas() {
+    /** O painel mostra o que estiver aqui: tarefa ou chefe novo aparece la sozinho. */
+    private static void porTextosDoPainel() {
         List<Map<String, Object>> l = new ArrayList<>();
+        Map<String, Object> chefes = new LinkedHashMap<>();
         try (Reader r = new InputStreamReader(Ficha.class.getResourceAsStream("/data/titulos/lang/pt_br.json"), StandardCharsets.UTF_8)) {
             Map<?, ?> textos = JSON.fromJson(r, Map.class);
             for (Caminho c : Caminho.values()) {
@@ -62,19 +68,35 @@ final class Ficha {
                 t.put("premios", premios);
                 l.add(t);
             }
+            for (Chefe chefe : Chefe.values()) chefes.put(chefe.name(), textos.get("titulos.chefe." + chefe.chave()));
         } catch (IOException | RuntimeException e) {
             System.err.println("[Titulos] sem os textos para o painel: " + e);
         }
-        return l;
+        tudo.tarefas = l;
+        tudo.chefes = chefes;
     }
 
     /** O que um chefe deixou para esta pessoa. */
     record Premio(String chefe, int nivel, List<JsonElement> itens) {}
 
-    record Lugar(String mundo, int x, int y, int z) {}
+    record Lugar(String mundo, int x, int y, int z) {
+        static Lugar de(ServerPlayer jogador) {
+            BlockPos onde = jogador.blockPosition();
+            return new Lugar(jogador.level().dimension().identifier().toString(), onde.getX(), onde.getY(), onde.getZ());
+        }
+
+        boolean em(Level qual) {
+            return mundo.equals(qual.dimension().identifier().toString());
+        }
+
+        BlockPos bloco() {
+            return new BlockPos(x, y, z);
+        }
+    }
 
     private static final class Arquivo {
         List<Map<String, Object>> tarefas;                       // nomes e metas, para o painel
+        Map<String, Object> chefes;                              // nomes, para o painel
         Lugar altar, mercador, guia;
         Map<String, Ficha> jogadores = new LinkedHashMap<>();
     }
@@ -82,21 +104,32 @@ final class Ficha {
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().create();
     private static Path arquivo;
     private static Arquivo tudo = new Arquivo();
-    private static boolean mudou, estragado;
+    private static volatile boolean mudou;
+    private static boolean estragado;
+
+    // Um de cada vez e na ordem: uma gravacao velha nunca cai por cima de uma nova.
+    private static final ExecutorService GRAVADOR = Executors.newSingleThreadExecutor(
+            Thread.ofPlatform().daemon().name("Titulos").factory());
+    private static CompletableFuture<Void> gravacao = CompletableFuture.completedFuture(null);
 
     static void ler(Path onde) {
         arquivo = onde;
-        tudo = new Arquivo();
-        mudou = estragado = false;
-        if (!Files.exists(onde)) return;
+        mudou = false;
+        estragado = false;
+        tudo = Files.exists(onde) ? abrir(onde) : new Arquivo();
+        porTextosDoPainel();
+    }
+
+    private static Arquivo abrir(Path onde) {
         try (Reader r = Files.newBufferedReader(onde)) {
             Arquivo a = JSON.fromJson(r, Arquivo.class);
-            if (a != null && a.jogadores != null) tudo = a;
+            if (a != null && a.jogadores != null) return a;
         } catch (IOException | JsonParseException e) {
             // Nao grava por cima: o arquivo estragado ainda pode ser consertado na mao.
             estragado = true;
             System.err.println("[Titulos] titulos.json com erro, nada sera gravado ate arrumar: " + e);
         }
+        return new Arquivo();
     }
 
     static Ficha de(UUID id) {
@@ -136,15 +169,24 @@ final class Ficha {
 
     static void gravar() {
         if (!mudou || estragado || arquivo == null) return;
-        tudo.tarefas = tarefas();
+        mudou = false;
+        String texto = JSON.toJson(tudo);
+        gravacao = CompletableFuture.runAsync(() -> escrever(texto), GRAVADOR);
+    }
+
+    /** Espera terminar: para quando o inventario precisa ser gravado junto, e para quando o servidor desliga. */
+    static void gravarAgora() {
+        gravar();
+        gravacao.join();
+    }
+
+    private static void escrever(String texto) {
         try {
             Path novo = arquivo.resolveSibling("titulos.json.novo");
-            try (Writer w = Files.newBufferedWriter(novo)) {
-                JSON.toJson(tudo, w);
-            }
+            Files.writeString(novo, texto);
             Files.move(novo, arquivo, StandardCopyOption.REPLACE_EXISTING);
-            mudou = false;
         } catch (IOException e) {
+            mudou = true;
             System.err.println("[Titulos] nao consegui gravar titulos.json: " + e);
         }
     }

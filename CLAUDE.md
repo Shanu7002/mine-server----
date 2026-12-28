@@ -21,7 +21,7 @@ Quem revisa o código é um programador do grupo. Ele precisa entender cada muda
 - Trate só erro que pode acontecer de verdade. Não esconda erro com `catch` vazio.
 - Apague o que deixou de ser usado. O histórico fica no git.
 - Sem comentário que repete o código. Só fica o que evita um erro que o código não mostra.
-- Código antigo fora destas regras: melhore a parte em que você está mexendo, não o arquivo inteiro.
+- Todo código novo segue estas regras. O antigo não se reescreve só por estética: melhore apenas o trecho que o pedido já faz mudar.
 
 ## Leve para o servidor
 

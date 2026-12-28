@@ -6,7 +6,6 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Random;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -83,6 +82,8 @@ final class Invasor {
     private static final int[] SORTEIO = {30, 25, 20, 15, 10};           // chance de cada nivel, em %
     private static final double[] VIDA = {80, 180, 380, 700, 1000}, DANO = {5, 8, 12, 17, 23}, ARMADURA = {2, 6, 10, 15, 20};
     private static final double[] TAMANHO = {1.3, 1.5, 1.8, 2.1, 2.5}, VELOCIDADE = {0.27, 0.29, 0.31, 0.33, 0.35};
+    private static final List<Item> CAPACETE = List.of(Items.IRON_HELMET, Items.IRON_HELMET, Items.DIAMOND_HELMET,
+            Items.DIAMOND_HELMET, Items.NETHERITE_HELMET);
     // Do nivel 3 em diante, e preciso lutar bem: ele desvia, recua, bate no chao e tira o escudo de quem se defende.
     private static final int[] DESVIA = {0, 0, 20, 30, 40};              // % das flechas
     private static final int[] RECUA = {0, 0, 5, 4, 3};                  // golpes de perto que aguenta antes de sair
@@ -91,51 +92,14 @@ final class Invasor {
     private static final int RUGIDO = 14, SEM_ESCUDO = 5;                // segundos. O rugido e so do nivel 5
     private static final int[] XP = {100, 300, 700, 1500, 3000};
 
-    enum Tipo {
-        ROTTEN_KING(EntityTypes.ZOMBIE), STORM_ARCHER(EntityTypes.SKELETON), PHANTOM_SPIDER(EntityTypes.SPIDER),
-        EXECUTIONER(EntityTypes.WITHER_SKELETON), WARLORD(EntityTypes.VINDICATOR), INVOKER(EntityTypes.EVOKER),
-        EMBER_TYRANT(EntityTypes.BLAZE, 1), IRON_COLOSSUS(EntityTypes.IRON_GOLEM, 0.8), PLAGUE_WITCH(EntityTypes.WITCH, 1), WAR_BEAR(EntityTypes.POLAR_BEAR, 1),
-        FROST_LORD(EntityTypes.STRAY, 1), DROWNED_CAPTAIN(EntityTypes.DROWNED, 1), WALKING_BOMB(EntityTypes.CREEPER, 1), MIRROR_MASTER(EntityTypes.ILLUSIONER, 1),
-        GELATIN_KING(EntityTypes.SLIME, 1), SAND_PHARAOH(EntityTypes.HUSK, 1);
-
-        final EntityType<? extends Mob> bicho;
-        final boolean nosso;       // luta pelas regras de Chefes, e nao pela inteligencia do jogo
-        final double pressa;
-
-        Tipo(EntityType<? extends Mob> bicho) {
-            this.bicho = bicho;
-            nosso = false;
-            pressa = name().equals("ROTTEN_KING") ? 1.25 : 1;
-        }
-
-        Tipo(EntityType<? extends Mob> bicho, double pressa) {
-            this.bicho = bicho;
-            this.pressa = pressa;
-            nosso = true;
-        }
-
-        /** Bicho que ja e grande cresce menos. O slime usado e o menor, que nao se divide ao morrer. */
-        double tamanho(double t) {
-            return switch (this) {
-                case PHANTOM_SPIDER, IRON_COLOSSUS, WAR_BEAR -> 1 + (t - 1) * 0.6;
-                case GELATIN_KING -> t * 2.6;
-                default -> t;
-            };
-        }
-
-        MutableComponent nome() {
-            return Component.translatable("titulos.chefe." + name().toLowerCase(Locale.ROOT));
-        }
-    }
-
     private static final Random SORTE = new Random();
     private static Mob ele;
-    private static Tipo tipo;
+    private static Chefe tipo;
     private static int nivel, sozinho, luta, falta = PRIMEIRO, semBater;
     private static boolean acordado;
     private static ServerBossEvent barra;
     private static BlockPos lugar;     // escolhido, esperando o mapa carregar
-    private static final List<Tipo> FILA = new ArrayList<>();      // sai um de cada antes de repetir
+    private static final List<Chefe> FILA = new ArrayList<>();      // sai um de cada antes de repetir
     private static int golpes, recuou, preparo, curando, ultimaPancada;
     private static boolean sair, furia, fugiu;
     private static Vec3 rugido;    // para onde o rugido vai, marcado 2 segundos antes
@@ -153,7 +117,7 @@ final class Invasor {
     static void ligar() {
         CommandRegistrationCallback.EVENT.register((comandos, registros, ambiente) -> {
             var qualNivel = Commands.argument("level", IntegerArgumentType.integer(1, 5)).executes(c -> testar(c, sorteado()));
-            for (Tipo t : Tipo.values()) qualNivel.then(Commands.literal(t.name().toLowerCase(Locale.ROOT)).executes(c -> testar(c, t)));
+            for (Chefe t : Chefe.values()) qualNivel.then(Commands.literal(t.chave()).executes(c -> testar(c, t)));
             comandos.register(Commands.literal("boss").executes(c -> onde(c.getSource()))
                     .then(Commands.literal("spawn").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).then(qualNivel))
                     .then(Commands.literal("remove").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).executes(c -> {
@@ -207,13 +171,13 @@ final class Invasor {
         });
     }
 
-    private static Tipo sorteado() {
-        if (FILA.isEmpty()) FILA.addAll(List.of(Tipo.values()));
+    private static Chefe sorteado() {
+        if (FILA.isEmpty()) FILA.addAll(List.of(Chefe.values()));
         return FILA.remove(SORTE.nextInt(FILA.size()));
     }
 
     /** /boss spawn: poe um na frente do op, sem esperar a hora. */
-    private static int testar(CommandContext<CommandSourceStack> c, Tipo t) throws CommandSyntaxException {
+    private static int testar(CommandContext<CommandSourceStack> c, Chefe t) throws CommandSyntaxException {
         ServerPlayer j = c.getSource().getPlayerOrException();
         if (ele != null) sumir(false);
         nascer(j.level(), chao(j.level(), j.getBlockX() + 12, j.getBlockZ()), IntegerArgumentType.getInteger(c, "level"), t);
@@ -289,7 +253,7 @@ final class Invasor {
         return m.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
     }
 
-    private static void nascer(ServerLevel m, BlockPos p, int n, Tipo t) {
+    private static void nascer(ServerLevel m, BlockPos p, int n, Chefe t) {
         nivel = n;
         tipo = t;
         Mob b = tipo.bicho.create(m, EntitySpawnReason.EVENT);
@@ -311,22 +275,14 @@ final class Invasor {
         base(b, Attributes.FOLLOW_RANGE, 64);
         base(b, Attributes.STEP_HEIGHT, 1.1);
         b.setHealth(b.getMaxHealth());
-        if (!tipo.nosso && tipo != Tipo.PHANTOM_SPIDER || tipo == Tipo.FROST_LORD || tipo == Tipo.DROWNED_CAPTAIN || tipo == Tipo.SAND_PHARAOH) {
+        if (tipo.arma != null) {
             // O capacete tambem evita que pegue fogo de dia.
-            vestir(b, EquipmentSlot.HEAD, n < 3 ? Items.IRON_HELMET : n < 5 ? Items.DIAMOND_HELMET : Items.NETHERITE_HELMET);
-            vestir(b, EquipmentSlot.MAINHAND, switch (tipo) {
-                case STORM_ARCHER -> Items.BOW;
-                case EXECUTIONER -> Items.NETHERITE_SWORD;
-                case WARLORD -> Items.NETHERITE_AXE;
-                case FROST_LORD -> Items.DIAMOND_SWORD;
-                case DROWNED_CAPTAIN -> Items.TRIDENT;
-                case SAND_PHARAOH -> Items.GOLDEN_SPEAR;
-                default -> Items.AIR;
-            });
+            vestir(b, EquipmentSlot.HEAD, CAPACETE.get(i));
+            vestir(b, EquipmentSlot.MAINHAND, tipo.arma);
         }
         b.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, MobEffectInstance.INFINITE_DURATION, 0, true, false));
         // Os feiticos sao os nossos, em segundo(). Do jogo, fica so o jeito de andar e de fugir de quem chega perto.
-        if (tipo == Tipo.INVOKER) b.removeAllGoals(g -> g.getClass().getEnclosingClass() == Evoker.class);
+        if (tipo == Chefe.INVOKER) b.removeAllGoals(g -> g.getClass().getEnclosingClass() == Evoker.class);
         b.setCustomName(titulo().withStyle(ChatFormatting.DARK_RED));
         ele = b;
         Chefes.nasceu(b, t, n);
@@ -382,7 +338,7 @@ final class Invasor {
         MutableComponent nome = titulo();
         MinecraftServer s = b.level().getServer();
         int n = nivel;
-        Tipo t = tipo;
+        Chefe t = tipo;
         acabou();
         List<String> nicks = new ArrayList<>();
         for (UUID id : Dano.merecem(b)) {
@@ -450,7 +406,7 @@ final class Invasor {
         Chefes.cair(m);
         if (dificil(m, alvo, longe)) return;
         // Vem atras de quem esta longe, e alcanca quem subiu num pilar ou se fechou num buraco.
-        if (longe > 40 ? luta % 3 == 0 : ele.isInWater() || semBater >= 10 && tipo != Tipo.STORM_ARCHER && tipo != Tipo.INVOKER && !Chefes.longe(tipo)) {
+        if (longe > 40 ? luta % 3 == 0 : ele.isInWater() || semBater >= 10 && !tipo.lutaDeLonge) {
             pular(longe > 40 ? ele.position().add(alvo.position().subtract(ele.position()).normalize().scale(32)) : alvo.position(), longe > 40 ? 2 : 3);
             semBater = 0;
         }
@@ -616,8 +572,8 @@ final class Invasor {
         sair = false;
         golpes = 0;
         recuou = luta;
-        if (tipo == Tipo.STORM_ARCHER || tipo == Tipo.PHANTOM_SPIDER || tipo == Tipo.INVOKER || Chefes.longe(tipo)) {
-            pular(ele.position(), tipo == Tipo.PHANTOM_SPIDER ? 8 : 14);
+        if (tipo.lutaDeLonge || tipo == Chefe.PHANTOM_SPIDER) {
+            pular(ele.position(), tipo == Chefe.PHANTOM_SPIDER ? 8 : 14);
             return;
         }
         if (ele.getTarget() == null) return;

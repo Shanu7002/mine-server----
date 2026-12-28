@@ -3,7 +3,6 @@ package minhaserver.titulos;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,7 +41,6 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -78,11 +76,11 @@ final class Reliquia {
     private static final Map<UUID, Long> TRAIR = new HashMap<>(), FURIOSO = new HashMap<>(), PROTEGIDO = new HashMap<>(), CUROU = new HashMap<>();
     private static boolean batendo;       // o raio e a foice tambem causam dano: nao podem se chamar de novo
 
-    static ItemStack fazer(Invasor.Tipo t, int n, HolderLookup.Provider jogo) {
-        ItemStack i = new ItemStack(base(t, n));
+    static ItemStack fazer(Chefe t, int n, HolderLookup.Provider jogo) {
+        ItemStack i = new ItemStack(t.itemDaReliquia(n));
         i.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
         i.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
-        String chave = "titulos.reliquia." + t.name().toLowerCase(Locale.ROOT);
+        String chave = "titulos.reliquia." + t.chave();
         switch (t) {
             case ROTTEN_KING -> {
                 Caminho.atributo(i, "crown", Attributes.ARMOR, n >= 3 ? 1 : 0.5, Operation.ADD_VALUE, EquipmentSlotGroup.HEAD);
@@ -116,11 +114,7 @@ final class Reliquia {
                 espera(i, "war_axe", GRITO_ESPERA);
             }
             case INVOKER -> {
-                // Batata, como as runas, para nao servir de ingrediente nem de combustivel.
-                i.remove(DataComponents.FOOD);
-                i.remove(DataComponents.CONSUMABLE);
-                i.set(DataComponents.MAX_STACK_SIZE, 1);
-                i.set(DataComponents.ITEM_MODEL, (n < 3 ? Items.BLAZE_ROD : Items.BREEZE_ROD).components().get(DataComponents.ITEM_MODEL));
+                Itens.disfarcar(i, n < 3 ? Items.BLAZE_ROD : Items.BREEZE_ROD);
                 espera(i, "wand", 1);
             }
             case EMBER_TYRANT -> {
@@ -129,10 +123,7 @@ final class Reliquia {
             }
             case IRON_COLOSSUS -> { }
             case PLAGUE_WITCH -> {
-                i.remove(DataComponents.FOOD);
-                i.remove(DataComponents.CONSUMABLE);
-                i.set(DataComponents.MAX_STACK_SIZE, 1);
-                i.set(DataComponents.ITEM_MODEL, Items.BONE.components().get(DataComponents.ITEM_MODEL));
+                Itens.disfarcar(i, Items.BONE);
                 espera(i, "staff", CURA_ESPERA[n - 1]);
             }
             case WAR_BEAR -> Caminho.encantar(i, jogo, Enchantments.PROTECTION, n);
@@ -157,16 +148,13 @@ final class Reliquia {
                 if (n >= 4) Caminho.atributo(i, "jelly_speed", Attributes.MOVEMENT_SPEED, n >= 5 ? 0.2 : 0.1, Operation.ADD_MULTIPLIED_BASE, EquipmentSlotGroup.FEET);
             }
             case SAND_PHARAOH -> {
-                i.remove(DataComponents.FOOD);
-                i.remove(DataComponents.CONSUMABLE);
-                i.set(DataComponents.MAX_STACK_SIZE, 1);
-                i.set(DataComponents.ITEM_MODEL, Items.BELL.components().get(DataComponents.ITEM_MODEL));
+                Itens.disfarcar(i, Items.BELL);
                 espera(i, "amulet", SOL_ESPERA[n - 1]);
             }
         }
         List<Component> linhas = new ArrayList<>();
         linhas.add(Tela.texto(chave + ".efeito." + n, ChatFormatting.WHITE));
-        for (int k = 3; k <= n; k++) if (t != Invasor.Tipo.STORM_ARCHER || k != 5) linhas.add(Tela.texto(chave + ".extra." + k, ChatFormatting.WHITE));
+        for (int k = 3; k <= n; k++) if (t != Chefe.STORM_ARCHER || k != 5) linhas.add(Tela.texto(chave + ".extra." + k, ChatFormatting.WHITE));
         i.set(DataComponents.CUSTOM_NAME, Component.literal("✦ ").append(Component.translatable(chave)).append(" " + Caminho.romano(n) + " ✦")
                 .withStyle(e -> e.withColor(ChatFormatting.RED).withItalic(false)));
         i.set(DataComponents.LORE, new ItemLore(linhas));
@@ -178,30 +166,12 @@ final class Reliquia {
         return i;
     }
 
-    private static Item base(Invasor.Tipo t, int n) {
-        return switch (t) {
-            case ROTTEN_KING -> Items.GOLDEN_HELMET;
-            case STORM_ARCHER -> Items.BOW;
-            case PHANTOM_SPIDER, EXECUTIONER -> n < 3 ? Items.IRON_SWORD : n < 5 ? Items.DIAMOND_SWORD : Items.NETHERITE_SWORD;
-            case WARLORD -> n < 3 ? Items.IRON_AXE : n < 5 ? Items.DIAMOND_AXE : Items.NETHERITE_AXE;
-            case INVOKER, PLAGUE_WITCH, SAND_PHARAOH -> Items.POISONOUS_POTATO;
-            case EMBER_TYRANT -> n < 3 ? Items.IRON_PICKAXE : n < 5 ? Items.DIAMOND_PICKAXE : Items.NETHERITE_PICKAXE;
-            case IRON_COLOSSUS -> Items.SHIELD;
-            case WAR_BEAR -> n < 3 ? Items.IRON_CHESTPLATE : n < 5 ? Items.DIAMOND_CHESTPLATE : Items.NETHERITE_CHESTPLATE;
-            case FROST_LORD -> n < 3 ? Items.IRON_SPEAR : n < 5 ? Items.DIAMOND_SPEAR : Items.NETHERITE_SPEAR;
-            case DROWNED_CAPTAIN -> Items.TRIDENT;
-            case WALKING_BOMB -> Items.CROSSBOW;
-            case MIRROR_MASTER -> n < 3 ? Items.IRON_LEGGINGS : n < 5 ? Items.DIAMOND_LEGGINGS : Items.NETHERITE_LEGGINGS;
-            case GELATIN_KING -> n < 3 ? Items.IRON_BOOTS : n < 5 ? Items.DIAMOND_BOOTS : Items.NETHERITE_BOOTS;
-        };
-    }
-
     /** Grupo proprio: a espera aparece neste item, e nao em toda espada ou machado. */
     private static void espera(ItemStack i, String grupo, int segundos) {
         i.set(DataComponents.USE_COOLDOWN, new UseCooldown(segundos, Optional.of(Identifier.fromNamespaceAndPath("titulos", grupo))));
     }
 
-    static int nivel(ItemStack i, Invasor.Tipo t) {
+    static int nivel(ItemStack i, Chefe t) {
         CustomData d = i.isEmpty() ? null : i.get(DataComponents.CUSTOM_DATA);
         CompoundTag c = d == null ? null : d.copyTag().getCompound(MARCA).orElse(null);
         return c != null && t.name().equals(c.getStringOr("chefe", "")) ? Math.clamp(c.getIntOr("nivel", 0), 0, 5) : 0;
@@ -212,12 +182,12 @@ final class Reliquia {
     static void ligar() {
         // Um mob ignorado ainda acertaria o primeiro golpe, no mesmo instante em que ve a pessoa.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, golpe, dano) -> !(e instanceof ServerPlayer j && golpe.getEntity() instanceof Mob b
-                && b.getLastHurtByMob() != j && ignora(b, nivel(j.getItemBySlot(EquipmentSlot.HEAD), Invasor.Tipo.ROTTEN_KING))));
+                && b.getLastHurtByMob() != j && ignora(b, nivel(j.getItemBySlot(EquipmentSlot.HEAD), Chefe.ROTTEN_KING))));
         // Amuleto e Calca: o golpe nem chega. So vale para golpe de alguem, e nao para queda, fogo ou fome.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((e, golpe, dano) -> {
             if (!(e instanceof ServerPlayer j) || golpe.getEntity() == null || golpe.getEntity() == j) return true;
             if (PROTEGIDO.getOrDefault(j.getUUID(), 0L) > j.level().getGameTime()) return false;
-            int n = nivel(j.getItemBySlot(EquipmentSlot.LEGS), Invasor.Tipo.MIRROR_MASTER);
+            int n = nivel(j.getItemBySlot(EquipmentSlot.LEGS), Chefe.MIRROR_MASTER);
             if (n == 0 || j.isInvulnerableTo(j.level(), golpe) || ThreadLocalRandom.current().nextInt(100) >= ESQUIVA[n - 1]) return true;
             j.level().sendParticles(ParticleTypes.CLOUD, j.getX(), j.getY() + 1, j.getZ(), 20, 0.4, 0.7, 0.4, 0.02);
             j.level().playSound(null, j.getX(), j.getY(), j.getZ(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.PLAYERS, 1, 1.3f);
@@ -234,7 +204,7 @@ final class Reliquia {
         // Picareta: o que sai do bloco ja vem fundido.
         LootTableEvents.MODIFY_DROPS.register((tabela, contexto, itens) -> {
             if (!(contexto.getOptional(LootContextParams.TOOL) instanceof ItemStack f) || contexto.getOptional(LootContextParams.BLOCK_STATE) == null) return;
-            int n = nivel(f, Invasor.Tipo.EMBER_TYRANT);
+            int n = nivel(f, Chefe.EMBER_TYRANT);
             if (n == 0) return;
             ServerLevel m = contexto.getLevel();
             for (int k = 0; k < itens.size(); k++) {
@@ -252,18 +222,18 @@ final class Reliquia {
             batendo = true;
             try {
                 if (golpe.getDirectEntity() instanceof AbstractArrow a) {
-                    int n = a.getWeaponItem() == null ? 0 : nivel(a.getWeaponItem(), Invasor.Tipo.STORM_ARCHER);
+                    int n = a.getWeaponItem() == null ? 0 : nivel(a.getWeaponItem(), Chefe.STORM_ARCHER);
                     if (n > 0) {
                         relampago(m, j, a, e, RAIO[n - 1]);
                         if (RAIO_AREA[n - 1] > 0) for (LivingEntity o : monstros(m, e, RAIO_AREA[n - 1])) if (o != e) o.hurtServer(m, m.damageSources().arrow(a, j), RAIO[n - 1] / 2f);
                     }
-                    int besta = a.getWeaponItem() == null ? 0 : nivel(a.getWeaponItem(), Invasor.Tipo.WALKING_BOMB);
+                    int besta = a.getWeaponItem() == null ? 0 : nivel(a.getWeaponItem(), Chefe.WALKING_BOMB);
                     if (besta > 0) estourar(m, j, a, e, besta);
-                    if (a instanceof ThrownTrident) arpoar(m, j, e, nivel(a.getWeaponItem(), Invasor.Tipo.DROWNED_CAPTAIN));
+                    if (a instanceof ThrownTrident) arpoar(m, j, e, nivel(a.getWeaponItem(), Chefe.DROWNED_CAPTAIN));
                 } else if (golpe.getDirectEntity() == j && e.isAlive()) {
                     apunhalar(m, j, e);
                     congelar(m, j, e);
-                    int n = nivel(j.getMainHandItem(), Invasor.Tipo.EXECUTIONER);
+                    int n = nivel(j.getMainHandItem(), Chefe.EXECUTIONER);
                     if (n > 0 && e.isAlive() && !Poderes.CHEFES.contains(e.getType()) && !Invasor.ehEle(e) && e.getHealth() <= e.getMaxHealth() * EXECUTA[n - 1] / 100) {
                         m.sendParticles(ParticleTypes.SOUL, e.getX(), e.getY() + 1, e.getZ(), 20, 0.4, 0.6, 0.4, 0.05);
                         e.setInvulnerableTime(0);
@@ -282,8 +252,8 @@ final class Reliquia {
         UseItemCallback.EVENT.register((quem, mundo, mao) -> {
             if (!(quem instanceof ServerPlayer j) || j.isSpectator()) return InteractionResult.PASS;
             ItemStack i = j.getItemInHand(mao);
-            int adaga = nivel(i, Invasor.Tipo.PHANTOM_SPIDER), machado = nivel(i, Invasor.Tipo.WARLORD), varinha = nivel(i, Invasor.Tipo.INVOKER);
-            int cajado = nivel(i, Invasor.Tipo.PLAGUE_WITCH), amuleto = nivel(i, Invasor.Tipo.SAND_PHARAOH);
+            int adaga = nivel(i, Chefe.PHANTOM_SPIDER), machado = nivel(i, Chefe.WARLORD), varinha = nivel(i, Chefe.INVOKER);
+            int cajado = nivel(i, Chefe.PLAGUE_WITCH), amuleto = nivel(i, Chefe.SAND_PHARAOH);
             if (cajado + amuleto > 0) {
                 if (j.getCooldowns().isOnCooldown(i)) return InteractionResult.FAIL;
                 if (cajado > 0) curar(j, cajado);
@@ -328,7 +298,7 @@ final class Reliquia {
 
     /** Escudo: devolve parte do golpe. No III empurra todos em volta, no IV da Resistencia, no V cura. */
     private static void rebater(ServerPlayer j, Entity quem) {
-        int n = nivel(j.getUseItem(), Invasor.Tipo.IRON_COLOSSUS);
+        int n = nivel(j.getUseItem(), Chefe.IRON_COLOSSUS);
         if (n == 0) return;
         ServerLevel m = j.level();
         if (quem instanceof LivingEntity v && !(v instanceof Player)) v.hurtServer(m, m.damageSources().thorns(j), REBATE[n - 1]);
@@ -343,7 +313,7 @@ final class Reliquia {
 
     /** Couro: com pouca vida, fica mais forte e mais rapido por uns segundos. */
     private static void enfurecer(ServerPlayer j) {
-        int n = nivel(j.getItemBySlot(EquipmentSlot.CHEST), Invasor.Tipo.WAR_BEAR);
+        int n = nivel(j.getItemBySlot(EquipmentSlot.CHEST), Chefe.WAR_BEAR);
         if (n == 0 || j.getHealth() > j.getMaxHealth() * 0.35 || FURIOSO.getOrDefault(j.getUUID(), 0L) > j.level().getGameTime()) return;
         FURIOSO.put(j.getUUID(), j.level().getGameTime() + 20 * FURIA_ESPERA);
         int t = 20 * FURIA[n - 1];
@@ -382,7 +352,7 @@ final class Reliquia {
 
     /** Lanca: deixa lento. No III doi mais em quem ja esta lento, no IV pega em volta, no V as vezes prende. */
     private static void congelar(ServerLevel m, ServerPlayer j, LivingEntity e) {
-        int n = nivel(j.getMainHandItem(), Invasor.Tipo.FROST_LORD);
+        int n = nivel(j.getMainHandItem(), Chefe.FROST_LORD);
         if (n == 0) return;
         if (n >= 3 && e.hasEffect(MobEffects.SLOWNESS)) {
             e.setInvulnerableTime(0);
@@ -429,7 +399,7 @@ final class Reliquia {
 
     /** Adaga III: o primeiro golpe ate 3 segundos depois do pulo doi mais. No IV, todo golpe envenena. */
     private static void apunhalar(ServerLevel m, ServerPlayer j, LivingEntity e) {
-        int n = nivel(j.getMainHandItem(), Invasor.Tipo.PHANTOM_SPIDER);
+        int n = nivel(j.getMainHandItem(), Chefe.PHANTOM_SPIDER);
         if (n == 0) return;
         if (n >= 4) e.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 1), j);
         Long ate = TRAIR.remove(j.getUUID());
@@ -502,13 +472,15 @@ final class Reliquia {
     }
 
     static void tique(MinecraftServer s) {
+        // 10 vezes por segundo: com uma vez so, o creeper que a coroa segura ja teria explodido.
+        if (s.getTickCount() % 2 != 0) return;
         if (s.getTickCount() % 20 == 0) Recompensas.segundo(s);
         for (ServerPlayer j : s.getPlayerList().getPlayers()) {
             if (s.getTickCount() % 20 == 0) {
-                if (nivel(j.getMainHandItem(), Invasor.Tipo.EMBER_TYRANT) >= 4) j.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 60, 0, true, false));
-                if (nivel(j.getMainHandItem(), Invasor.Tipo.DROWNED_CAPTAIN) >= 3) j.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 60, 0, true, false));
+                if (nivel(j.getMainHandItem(), Chefe.EMBER_TYRANT) >= 4) j.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 60, 0, true, false));
+                if (nivel(j.getMainHandItem(), Chefe.DROWNED_CAPTAIN) >= 3) j.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 60, 0, true, false));
             }
-            int n = nivel(j.getItemBySlot(EquipmentSlot.HEAD), Invasor.Tipo.ROTTEN_KING);
+            int n = nivel(j.getItemBySlot(EquipmentSlot.HEAD), Chefe.ROTTEN_KING);
             if (n == 0) continue;
             for (Mob b : j.level().getEntitiesOfClass(Mob.class, j.getBoundingBox().inflate(40), b -> b.getTarget() == j && ignora(b, n) && b.getLastHurtByMob() != j)) b.setTarget(null);
             // Coroa IV: os zumbis por perto atacam quem bateu na pessoa.

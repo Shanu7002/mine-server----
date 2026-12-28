@@ -8,10 +8,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
@@ -44,9 +40,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Prediction;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
@@ -54,9 +48,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.ResolvableProfile;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.block.LecternBlock;
 
 /**
  * O guia do servidor: telas do proprio jogo, com imagem, texto e botoes que levam de uma pagina a outra.
@@ -65,6 +58,8 @@ import net.minecraft.world.phys.AABB;
  */
 final class Guia {
     private static final String MARCA = "titulos_guia";
+    private static final Ponto ATRIL = new Ponto(MARCA, Ficha::guiaDoLobby, Ficha::guiaDoLobby, Blocks.LECTERN,
+            2, Guia::montar);
     private static final int LARGURA = 310;
 
     private record Assunto(String id, Item imagem) {}
@@ -95,17 +90,7 @@ final class Guia {
             abrir(j, "home");
             return InteractionResult.SUCCESS_SERVER;
         });
-        // Antes da protecao do lobby, como no altar.
-        Identifier cedo = Identifier.fromNamespaceAndPath("titulos", "cedo");
-        UseBlockCallback.EVENT.addPhaseOrdering(cedo, Event.DEFAULT_PHASE);
-        UseBlockCallback.EVENT.register(cedo, (quem, mundo, mao, alvo) ->
-                quem instanceof ServerPlayer j && aqui(j.level(), alvo.getBlockPos(), 0) ? tocar(j, mao) : InteractionResult.PASS);
-        UseEntityCallback.EVENT.addPhaseOrdering(cedo, Event.DEFAULT_PHASE);
-        UseEntityCallback.EVENT.register(cedo, (quem, mundo, mao, alvo, onde) ->
-                quem instanceof ServerPlayer j && alvo.entityTags().contains(MARCA) ? tocar(j, mao) : InteractionResult.PASS);
-        ServerEntityEvents.ENTITY_LOAD.register((e, mundo) -> {
-            if (e.entityTags().contains(MARCA) && !aqui(mundo, e.blockPosition(), 3)) mundo.getServer().execute(e::discard);
-        });
+        ATRIL.ligar(jogador -> abrir(jogador, "home"));
     }
 
     // ---- paginas
@@ -115,7 +100,7 @@ final class Guia {
         List<ActionButton> botoes = new ArrayList<>();
         MutableComponent titulo;
         int colunas = 2;
-        Invasor.Tipo chefe = achar(Invasor.Tipo.values(), pagina, "boss_");
+        Chefe chefe = achar(Chefe.values(), pagina, "boss_");
         Caminho tarefa = achar(Caminho.values(), pagina, "task_");
         if (pagina.equals("close")) {
             j.connection.send(ClientboundClearDialogPacket.INSTANCE);
@@ -126,7 +111,7 @@ final class Guia {
             texto(corpo, Component.translatable("titulos.guia.vida", Invasor.vidas()).withStyle(ChatFormatting.GOLD));
             texto(corpo, Component.translatable("titulos.guia.chefe." + baixo(chefe)));
             texto(corpo, Component.translatable("titulos.guia.vencer", Component.translatable("titulos.guia.chefe." + baixo(chefe) + ".dica").withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.GREEN));
-            vizinhos(botoes, Invasor.Tipo.values(), chefe, "boss_");
+            vizinhos(botoes, Chefe.values(), chefe, "boss_");
             botoes.add(botao(Component.translatable("titulos.guia.todos_chefes"), "bosses"));
         } else if (tarefa != null) {
             titulo = Component.translatable(tarefa.chave());
@@ -150,7 +135,7 @@ final class Guia {
             if (a == null) {
                 for (Assunto x : ASSUNTOS) botoes.add(botao(icone(x.imagem).append(" ").append(Component.translatable("titulos.guia." + x.id)), x.id));
             } else if (a.id.equals("bosses")) {
-                for (Invasor.Tipo t : Invasor.Tipo.values()) botoes.add(botao(icone(ovo(t)).append(" ").append(t.nome()), "boss_" + baixo(t)));
+                for (Chefe t : Chefe.values()) botoes.add(botao(icone(t.ovo()).append(" ").append(t.nome()), "boss_" + baixo(t)));
             } else if (a.id.equals("tasks")) {
                 colunas = 3;
                 for (Caminho c : Caminho.values()) botoes.add(botao(Component.translatable(c.chave()).withStyle(c.cor), "task_" + baixo(c), 100));
@@ -208,61 +193,22 @@ final class Guia {
         return Component.object(new AtlasSprite(Identifier.withDefaultNamespace("items"), Identifier.withDefaultNamespace("item/" + nome)));
     }
 
-    private static Item ovo(Invasor.Tipo t) {
-        return switch (t) {
-            case ROTTEN_KING -> Items.ZOMBIE_SPAWN_EGG;
-            case STORM_ARCHER -> Items.SKELETON_SPAWN_EGG;
-            case PHANTOM_SPIDER -> Items.SPIDER_SPAWN_EGG;
-            case EXECUTIONER -> Items.WITHER_SKELETON_SPAWN_EGG;
-            case WARLORD -> Items.VINDICATOR_SPAWN_EGG;
-            case INVOKER -> Items.EVOKER_SPAWN_EGG;
-            case EMBER_TYRANT -> Items.BLAZE_SPAWN_EGG;
-            case IRON_COLOSSUS -> Items.IRON_GOLEM_SPAWN_EGG;
-            case PLAGUE_WITCH -> Items.WITCH_SPAWN_EGG;
-            case WAR_BEAR -> Items.POLAR_BEAR_SPAWN_EGG;
-            case FROST_LORD -> Items.STRAY_SPAWN_EGG;
-            case DROWNED_CAPTAIN -> Items.DROWNED_SPAWN_EGG;
-            case WALKING_BOMB -> Items.CREEPER_SPAWN_EGG;
-            case MIRROR_MASTER -> Items.ENDER_EYE;
-            case GELATIN_KING -> Items.SLIME_SPAWN_EGG;
-            case SAND_PHARAOH -> Items.HUSK_SPAWN_EGG;
-        };
-    }
-
     /** A cabeca do bicho. O jogo so tem algumas prontas: outras usam o rosto dele numa cabeca de jogador, e o resto vai no ovo. */
-    private static ItemStack cabeca(ServerPlayer j, Invasor.Tipo t) {
-        String rosto = switch (t) {
-            case WARLORD -> "illager/vindicator";
-            case INVOKER -> "illager/evoker";
-            case MIRROR_MASTER -> "illager/illusioner";
-            case DROWNED_CAPTAIN -> "zombie/drowned";
-            case SAND_PHARAOH -> "zombie/husk";
-            default -> null;
-        };
-        if (rosto == null) {
-            return new ItemStack(switch (t) {
-                case ROTTEN_KING -> Items.ZOMBIE_HEAD;
-                case STORM_ARCHER -> Items.SKELETON_SKULL;
-                case EXECUTIONER -> Items.WITHER_SKELETON_SKULL;
-                case WALKING_BOMB -> Items.CREEPER_HEAD;
-                default -> ovo(t);
-            });
-        }
+    private static ItemStack cabeca(ServerPlayer j, Chefe t) {
+        if (t.cabeca != Items.AIR) return new ItemStack(t.cabeca);
+        if (t.rosto == null) return new ItemStack(t.ovo());
         ItemStack i = new ItemStack(Items.PLAYER_HEAD);
         JsonObject o = new JsonObject();
-        o.addProperty("texture", "minecraft:entity/" + rosto);
+        o.addProperty("texture", "minecraft:entity/" + t.rosto);
         ResolvableProfile.CODEC.parse(JsonOps.INSTANCE, o).ifSuccess(p -> i.set(DataComponents.PROFILE, p));
-        return i.has(DataComponents.PROFILE) ? i : new ItemStack(ovo(t));
+        return i.has(DataComponents.PROFILE) ? i : new ItemStack(t.ovo());
     }
 
     // ---- livro
 
     private static ItemStack fazer() {
         ItemStack i = new ItemStack(Items.POISONOUS_POTATO);
-        i.remove(DataComponents.FOOD);
-        i.remove(DataComponents.CONSUMABLE);
-        i.set(DataComponents.MAX_STACK_SIZE, 1);
-        i.set(DataComponents.ITEM_MODEL, Items.WRITTEN_BOOK.components().get(DataComponents.ITEM_MODEL));
+        Itens.disfarcar(i, Items.WRITTEN_BOOK);
         i.set(DataComponents.CUSTOM_NAME, Component.translatable("titulos.guia.home").withStyle(e -> e.withColor(ChatFormatting.GOLD).withItalic(false)));
         i.set(DataComponents.LORE, new ItemLore(List.of(Tela.texto("titulos.guia.livro", ChatFormatting.GRAY))));
         CompoundTag c = new CompoundTag();
@@ -284,25 +230,9 @@ final class Guia {
 
     // ---- atril do lobby
 
-    private static InteractionResult tocar(ServerPlayer j, InteractionHand mao) {
-        if (mao == InteractionHand.MAIN_HAND && !j.isSpectator()) abrir(j, "home");
-        return InteractionResult.SUCCESS_SERVER;
-    }
-
-    private static boolean aqui(ServerLevel mundo, BlockPos p, int folga) {
-        Ficha.Lugar l = Ficha.guiaDoLobby();
-        return l != null && l.mundo().equals(mundo.dimension().identifier().toString())
-                && l.x() == p.getX() && l.z() == p.getZ() && Math.abs(p.getY() - l.y()) <= folga;
-    }
-
     private static int marcar(ServerPlayer j) {
-        BlockPos p = j.blockPosition();
-        tirar(j.level().getServer());
-        Ficha.guiaDoLobby(new Ficha.Lugar(j.level().dimension().identifier().toString(), p.getX(), p.getY(), p.getZ()));
-        Ficha.gravar();
-        // Virado para quem marcou, que sai de cima.
-        j.level().setBlockAndUpdate(p, Blocks.LECTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LecternBlock.FACING, j.getDirection().getOpposite()));
-        j.teleportTo(j.getX(), p.getY() + 1, j.getZ());
+        // Virado para quem marcou.
+        ATRIL.marcar(j, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, j.getDirection().getOpposite()));
         j.sendSystemMessage(Component.translatable("titulos.guia.posto").withStyle(ChatFormatting.GREEN));
         return 1;
     }
@@ -312,48 +242,18 @@ final class Guia {
             c.sendFailure(Component.translatable("titulos.guia.sem_atril"));
             return 0;
         }
-        tirar(c.getServer());
+        ATRIL.tirar(c.getServer());
         c.sendSuccess(() -> Component.translatable("titulos.guia.tirado"), false);
         return 1;
     }
 
-    private static ServerLevel mundo(MinecraftServer s) {
-        Ficha.Lugar l = Ficha.guiaDoLobby();
-        if (l != null) for (ServerLevel m : s.getAllLevels()) if (m.dimension().identifier().toString().equals(l.mundo())) return m;
-        return null;
-    }
-
-    private static void tirar(MinecraftServer s) {
-        ServerLevel m = mundo(s);
-        Ficha.Lugar l = Ficha.guiaDoLobby();
-        Ficha.guiaDoLobby(null);
-        Ficha.gravar();
-        if (m == null) return;
-        BlockPos p = new BlockPos(l.x(), l.y(), l.z());
-        if (m.getBlockState(p).is(Blocks.LECTERN)) m.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
-        pecas(m, p).forEach(Entity::discard);
-    }
-
-    private static List<Entity> pecas(ServerLevel m, BlockPos p) {
-        return new ArrayList<>(m.getEntities((Entity) null, new AABB(p).inflate(3), e -> e.entityTags().contains(MARCA)));
-    }
-
     static void segundo(MinecraftServer s) {
-        ServerLevel m = mundo(s);
-        if (m == null) return;
-        Ficha.Lugar l = Ficha.guiaDoLobby();
-        BlockPos p = new BlockPos(l.x(), l.y(), l.z());
-        if (!m.isPositionEntityTicking(p) || !m.areEntitiesLoaded(ChunkPos.pack(p))) return;
-        List<Entity> pecas = pecas(m, p);
-        if (pecas.size() == 2) return;
-        pecas.forEach(Entity::discard);
-        criar(m, p, 1.7, "text_display", "billboard:\"center\",text:[{translate:\"titulos.guia.home\",color:\"gold\",bold:true},\"\\n\",{translate:\"titulos.altar_dica\",color:\"gray\"}]");
-        criar(m, p, -0.05, "interaction", "width:1.15f,height:1.5f,response:true");
+        ATRIL.segundo(s);
     }
 
-    private static void criar(ServerLevel m, BlockPos p, double altura, String peca, String dados) {
-        MinecraftServer s = m.getServer();
-        s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withLevel(m).withSuppressedOutput(),
-                String.format(Locale.ROOT, "summon %s %.2f %.2f %.2f {Tags:[\"%s\"],%s}", peca, p.getX() + 0.5, p.getY() + altura, p.getZ() + 0.5, MARCA, dados));
+    private static void montar(ServerLevel mundo, BlockPos onde) {
+        ATRIL.criar(mundo, onde, 1.7, "text_display", "billboard:\"center\",text:[{translate:\"titulos.guia.home\","
+                + "color:\"gold\",bold:true},\"\\n\",{translate:\"titulos.altar_dica\",color:\"gray\"}]");
+        ATRIL.criar(mundo, onde, -0.05, "interaction", "width:1.15f,height:1.5f,response:true");
     }
 }

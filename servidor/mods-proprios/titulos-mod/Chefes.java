@@ -24,7 +24,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.component.SwingAnimation;
@@ -43,11 +42,11 @@ final class Chefes {
     private static final List<Marca> MARCAS = new ArrayList<>();
     private static final Map<UUID, Vec3> ONDE = new HashMap<>();
     private static Mob ele;
-    private static Invasor.Tipo tipo;
+    private static Chefe tipo;
     private static int nivel, luta, parado, bebendo, nevasca, pavio, golpes, pedacos;
     private static Vec3 investida;
 
-    static void nasceu(Mob quem, Invasor.Tipo t, int n) {
+    static void nasceu(Mob quem, Chefe t, int n) {
         ele = quem;
         tipo = t;
         nivel = n;
@@ -58,16 +57,12 @@ final class Chefes {
         if (t.nosso) quem.removeAllGoals(g -> true);
     }
 
-    static boolean longe(Invasor.Tipo t) {
-        return t == Invasor.Tipo.EMBER_TYRANT || t == Invasor.Tipo.PLAGUE_WITCH || t == Invasor.Tipo.MIRROR_MASTER;
-    }
-
     // ---- o que acontece quando batem nele
 
     /** Devolve se o golpe vale. */
     static boolean leva(DamageSource golpe) {
         if (golpe.is(DamageTypes.DROWN)) return false;      // agua e chuva machucam alguns bichos
-        if (tipo != Invasor.Tipo.SAND_PHARAOH || !(golpe.getEntity() instanceof ServerPlayer) || lacaios().isEmpty()) return true;
+        if (tipo != Chefe.SAND_PHARAOH || !(golpe.getEntity() instanceof ServerPlayer) || lacaios().isEmpty()) return true;
         mundo().sendParticles(ParticleTypes.WAX_ON, ele.getX(), ele.getY(0.6), ele.getZ(), 12, 0.5, 0.8, 0.5, 0);
         som(SoundEvents.SHIELD_BLOCK.value(), 0.7f);
         return false;
@@ -105,7 +100,7 @@ final class Chefes {
 
     /** Quem estoura uma copia do Mestre dos Espelhos fica cego por um instante. */
     static void lacaioMorreu(Entity e, DamageSource golpe) {
-        if (ele == null || tipo != Invasor.Tipo.MIRROR_MASTER || !(golpe.getEntity() instanceof ServerPlayer j) || !(e.level() instanceof ServerLevel m)) return;
+        if (ele == null || tipo != Chefe.MIRROR_MASTER || !(golpe.getEntity() instanceof ServerPlayer j) || !(e.level() instanceof ServerLevel m)) return;
         m.sendParticles(ParticleTypes.WITCH, e.getX(), e.getY(0.5), e.getZ(), 40, 0.4, 0.8, 0.4, 0.1);
         m.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.5f, 1.3f);
         Invasor.efeito(j, MobEffects.BLINDNESS, 3, 0);

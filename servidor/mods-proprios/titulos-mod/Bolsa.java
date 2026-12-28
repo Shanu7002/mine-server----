@@ -104,7 +104,7 @@ final class Bolsa {
         public void removed(Player quem) {
             super.removed(quem);
             runas.setChanged();
-            Ficha.gravar();
+            Ficha.gravarAgora();
             if (quem instanceof ServerPlayer j) j.level().getServer().getPlayerList().saveAll();
         }
     }

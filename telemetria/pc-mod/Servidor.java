@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
@@ -18,11 +20,14 @@ public final class Servidor implements DedicatedServerModInitializer {
     private static final Map<UUID, long[]> TEMPS = new ConcurrentHashMap<>();
     private static final Map<String, String> LINHAS = new TreeMap<>();
     private static final Map<String, Long> HORAS = new TreeMap<>();
+    // So esta linha mexe nas listas e no arquivo, para o jogo nao esperar o disco.
+    private static final ExecutorService GRAVADOR = Executors.newSingleThreadExecutor(
+            Thread.ofPlatform().daemon().name("PC do jogador").factory());
 
     @Override
     public void onInitializeServer() {
         FabricLoader.getInstance().getObjectShare().put("pc-do-jogador:temperaturas", TEMPS);
-        ServerPlayNetworking.registerGlobalReceiver(Dados.TIPO, (d, c) -> c.server().execute(() -> chegou(c.player(), d)));
+        ServerPlayNetworking.registerGlobalReceiver(Dados.TIPO, (d, c) -> GRAVADOR.execute(() -> chegou(c.player(), d)));
     }
 
     private static int entre(int v, int min, int max) {

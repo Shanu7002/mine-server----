@@ -76,7 +76,7 @@ final class Recompensas {
     private static final Random SORTE = new Random();
 
     /** Guarda o premio na ficha. A janela abre no proximo segundo em que a pessoa estiver viva e sem outra tela. */
-    static void sortear(MinecraftServer s, UUID quem, Invasor.Tipo chefe, int nivel) {
+    static void sortear(MinecraftServer s, UUID quem, Chefe chefe, int nivel) {
         int n = nivel - 1;
         List<ItemStack> itens = new ArrayList<>();
         itens.add(Reliquia.fazer(chefe, nivel, s.registryAccess()));
@@ -88,7 +88,7 @@ final class Recompensas {
     }
 
     /** Tira da lista esta quantidade, sem repetir. */
-    private static void tirar(List<ItemStack> itens, List<String> lista, int quantos, Invasor.Tipo chefe, int nivel, HolderLookup.Provider jogo) {
+    private static void tirar(List<ItemStack> itens, List<String> lista, int quantos, Chefe chefe, int nivel, HolderLookup.Provider jogo) {
         List<String> fila = new ArrayList<>(lista);
         Collections.shuffle(fila, SORTE);
         for (String linha : fila) {
@@ -104,7 +104,7 @@ final class Recompensas {
         }
     }
 
-    private static ItemStack especial(String qual, Invasor.Tipo chefe, int nivel, HolderLookup.Provider jogo) {
+    private static ItemStack especial(String qual, Chefe chefe, int nivel, HolderLookup.Provider jogo) {
         switch (qual) {
             case "@livro" -> {
                 ItemStack i = new ItemStack(Items.ENCHANTED_BOOK);
@@ -117,15 +117,8 @@ final class Recompensas {
                 return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(ENFEITES.get(SORTE.nextInt(ENFEITES.size())) + "_armor_trim_smithing_template")));
             }
             case "@cabeca" -> {
-                return new ItemStack(switch (chefe) {
-                    case ROTTEN_KING -> Items.ZOMBIE_HEAD;
-                    case STORM_ARCHER -> Items.SKELETON_SKULL;
-                    case PHANTOM_SPIDER -> Items.CREEPER_HEAD;
-                    case EXECUTIONER -> Items.WITHER_SKELETON_SKULL;
-                    case WARLORD -> Items.PIGLIN_HEAD;
-                    case WALKING_BOMB -> Items.CREEPER_HEAD;
-                    default -> Items.AIR;      // nao existe: sorteia outro
-                });
+                // Sem nenhuma das duas, sai vazio e sorteia outro premio.
+                return new ItemStack(chefe.cabeca == Items.AIR ? chefe.cabecaDeOutro : chefe.cabeca);
             }
             case "@tridente" -> {
                 return unico(Items.TRIDENT, "trident", jogo, Enchantments.IMPALING, 7, Enchantments.LOYALTY, 4, Enchantments.CHANNELING, 1, Enchantments.UNBREAKING, 5);

@@ -1,9 +1,9 @@
 package minhaserver;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.Locale;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -12,8 +12,9 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * A cada 5 segundos grava painel-jogadores.json na pasta do servidor, com quem esta dentro, onde, e o ping
- * que o proprio jogo mede, mais o TPS e o tempo dos ticks desses 5 segundos. A cada 10 segundos, salva as estatisticas desses jogadores, que o jogo so
- * salvaria a cada 5 minutos ou quando a pessoa sai. Um erro aqui nunca derruba o servidor.
+ * que o proprio jogo mede, mais o TPS e o tempo dos ticks desses 5 segundos. Em cada volta salva tambem as estatisticas
+ * de um jogador, que o jogo so salvaria a cada 5 minutos ou quando a pessoa sai: todos de uma vez travam o jogo.
+ * Um erro aqui nunca derruba o servidor.
  */
 public final class Painel implements ModInitializer {
     private static final long PAUSA = 5000;
@@ -32,13 +33,16 @@ public final class Painel implements ModInitializer {
     private void laco() {
         Path pasta = FabricLoader.getInstance().getGameDir();
         boolean avisou = false;
-        for (long volta = 0; ; volta++) {
+        for (int volta = 0; ; volta++) {
             try {
                 Thread.sleep(PAUSA);
                 if (FabricLoader.getInstance().getGameInstance() instanceof MinecraftServer servidor) {
-                    boolean salvar = volta % 2 == 0;
+                    int vez = volta;
                     // As listas do jogo so podem ser lidas na linha principal dele.
-                    servidor.execute(() -> ler(servidor, pasta, salvar));
+                    String lido = servidor.submit(() -> ler(servidor, vez)).join();
+                    Path novo = pasta.resolve("painel-jogadores.json.novo");
+                    Files.writeString(novo, lido);
+                    Files.move(novo, pasta.resolve("painel-jogadores.json"), StandardCopyOption.REPLACE_EXISTING);
                 }
             } catch (InterruptedException e) {
                 return;
@@ -49,29 +53,22 @@ public final class Painel implements ModInitializer {
         }
     }
 
-    private static void ler(MinecraftServer servidor, Path pasta, boolean salvar) {
-        try {
-            StringBuilder onde = new StringBuilder();
-            StringBuilder s = new StringBuilder("{\"t\":").append(System.currentTimeMillis() / 1000).append(",\"jogadores\":{");
-            boolean primeiro = true;
-            for (Object o : servidor.getPlayerList().getPlayers()) {
-                ServerPlayer j = (ServerPlayer) o;
-                if (salvar) j.getStats().save();
-                if (!primeiro) s.append(',');
-                primeiro = false;
-                String nome = j.getScoreboardName().replaceAll("[^A-Za-z0-9_]", "");
-                s.append('"').append(nome).append("\":").append(j.connection == null ? 0 : j.connection.latency());
-                onde.append(onde.isEmpty() ? "" : ",").append('"').append(nome).append("\":[\"").append(j.level().dimension().identifier().getPath())
-                        .append("\",").append(j.getBlockX()).append(',').append(j.getBlockY()).append(',').append(j.getBlockZ())
-                        .append(',').append(Math.round(j.getYRot())).append(']');
-            }
-            s.append("},\"onde\":{").append(onde).append('}').append(ritmo(servidor)).append('}');
-            Path novo = pasta.resolve("painel-jogadores.json.novo");
-            Files.write(novo, s.toString().getBytes(StandardCharsets.UTF_8));
-            Files.move(novo, pasta.resolve("painel-jogadores.json"), StandardCopyOption.REPLACE_EXISTING);
-        } catch (Throwable e) {
-            System.err.println("[Painel do servidor] " + e);
+    private static String ler(MinecraftServer servidor, int vez) {
+        List<ServerPlayer> jogadores = servidor.getPlayerList().getPlayers();
+        if (!jogadores.isEmpty()) jogadores.get(vez % jogadores.size()).getStats().save();
+        StringBuilder onde = new StringBuilder();
+        StringBuilder s = new StringBuilder("{\"t\":").append(System.currentTimeMillis() / 1000).append(",\"jogadores\":{");
+        boolean primeiro = true;
+        for (ServerPlayer j : jogadores) {
+            if (!primeiro) s.append(',');
+            primeiro = false;
+            String nome = j.getScoreboardName().replaceAll("[^A-Za-z0-9_]", "");
+            s.append('"').append(nome).append("\":").append(j.connection == null ? 0 : j.connection.latency());
+            onde.append(onde.isEmpty() ? "" : ",").append('"').append(nome).append("\":[\"").append(j.level().dimension().identifier().getPath())
+                    .append("\",").append(j.getBlockX()).append(',').append(j.getBlockY()).append(',').append(j.getBlockZ())
+                    .append(',').append(Math.round(j.getYRot())).append(']');
         }
+        return s.append("},\"onde\":{").append(onde).append('}').append(ritmo(servidor)).append('}').toString();
     }
 
     /** TPS, tick medio e pior tick desde a ultima leitura. Vazio quando o jogo esta pausado, sem ninguem. */

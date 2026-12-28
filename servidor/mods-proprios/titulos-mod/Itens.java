@@ -10,6 +10,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Prediction;
 import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -96,13 +97,17 @@ final class Itens {
         return i;
     }
 
-    /** Uma batata venenosa que nao se come: nenhuma receita do jogo usa. A aparencia e a do icone do caminho. */
+    /** Para itens nossos feitos de batata venenosa, que nenhuma receita usa: nao se come e parece outro item. */
+    static void disfarcar(ItemStack batata, Item aparencia) {
+        batata.remove(DataComponents.FOOD);
+        batata.remove(DataComponents.CONSUMABLE);
+        batata.set(DataComponents.ITEM_MODEL, aparencia.components().get(DataComponents.ITEM_MODEL));
+        batata.set(DataComponents.MAX_STACK_SIZE, 1);
+    }
+
     private static ItemStack runa(Caminho c, int nivel) {
         ItemStack i = new ItemStack(Items.POISONOUS_POTATO);
-        i.remove(DataComponents.FOOD);
-        i.remove(DataComponents.CONSUMABLE);
-        i.set(DataComponents.ITEM_MODEL, c.icone(nivel).components().get(DataComponents.ITEM_MODEL));
-        i.set(DataComponents.MAX_STACK_SIZE, 1);
+        disfarcar(i, c.icone(nivel));
         i.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         List<Component> linhas = new ArrayList<>();
         for (int n = c == Caminho.MERCHANT ? 1 : nivel; n <= nivel; n++) linhas.add(Tela.texto(c.chave() + ".premio." + n, ChatFormatting.WHITE));
@@ -126,7 +131,7 @@ final class Itens {
         for (; foguetes > 0; foguetes -= 64) j.getInventory().placeItemBackInInventory(new ItemStack(Items.FIREWORK_ROCKET, Math.min(64, foguetes)), Prediction.SERVER_ONLY);
         // Os dois juntos: se o servidor cair agora, o item nao some nem sai de novo.
         Ficha.mudou();
-        Ficha.gravar();
+        Ficha.gravarAgora();
         j.level().getServer().getPlayerList().saveAll();
     }
 }

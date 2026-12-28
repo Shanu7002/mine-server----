@@ -68,7 +68,7 @@ public final class Titulos implements ModInitializer {
             Ficha.ler(s.getWorldPath(LevelResource.ROOT).resolve("titulos.json"));
             IDIOMAS.clear();
         });
-        ServerLifecycleEvents.SERVER_STOPPING.register(s -> Ficha.gravar());
+        ServerLifecycleEvents.SERVER_STOPPING.register(s -> Ficha.gravarAgora());
         ServerTickEvents.END_SERVER_TICK.register(Titulos::tique);
         Poderes.ligar();
         Altar.ligar();

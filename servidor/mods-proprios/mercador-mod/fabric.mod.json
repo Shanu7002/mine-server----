@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "mercador",
+  "version": "1.0.0",
+  "name": "Mercador",
+  "description": "A janela da loja do Mercador do lobby. O servidor manda as trocas e confere cada compra.",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["minhaserver.mercador.Loja$Registro"],
+    "client": ["minhaserver.mercador.TelaMercador$Registro"]
+  },
+  "depends": { "minecraft": "~26.3", "fabric-networking-api-v1": "*" }
+}

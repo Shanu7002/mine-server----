@@ -12,6 +12,14 @@ $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $temp = $null
 
+function Perguntar([string]$pergunta) {
+    try { return "$(Read-Host $pergunta)".Trim() }
+    catch {
+        Write-Host "Não deu para perguntar aqui: $($_.Exception.Message) Fica valendo a resposta do Enter." -ForegroundColor Yellow
+        return ""
+    }
+}
+
 # Roda o temperatura.ps1 como administrador e devolve "ok" ou o erro.
 function Administrar([string]$opcoes) {
     $recado = Join-Path $temp "temperatura.txt"
@@ -84,8 +92,7 @@ try {
         Write-Host "Só com o jogo aberto e só neste servidor. Não vê arquivos, programas, senhas nem o que você faz no PC."
         Write-Host "Para desligar, rode este comando de novo e responda N."
         $padrao = if ($tinha) { "já está ligada; Enter mantém" } else { "Enter = não" }
-        $resposta = ""
-        try { $resposta = "$(Read-Host "Ligar? S ou N ($padrao)")".Trim() } catch { }
+        $resposta = Perguntar "Ligar? S ou N ($padrao)"
         if ($resposta -match '^(s|sim|y|yes)$' -or ($resposta -eq "" -and $tinha)) {
             $novos += [pscustomobject]@{ Nome = $telemetria.Name; Origem = $telemetria.FullName; Padrao = "pc-do-jogador-*.jar" }
             Write-Host "Telemetria: ligada.`n"
@@ -99,8 +106,7 @@ try {
                 Write-Host "  LibreHardwareMonitor, que lê os sensores, e PawnIO, o driver que ele usa."
                 Write-Host "O Windows vai pedir permissão de administrador uma vez. Depois ele só liga com o jogo aberto, e aparece ao lado do relógio."
                 Write-Host "Sem isso, o resto da telemetria funciona, mas a temperatura pode não aparecer."
-                $resposta = ""
-                try { $resposta = "$(Read-Host "Instalar? S ou N (Enter = não)")".Trim() } catch { }
+                $resposta = Perguntar "Instalar? S ou N (Enter = não)"
                 if ($resposta -match '^(s|sim|y|yes)$') {
                     # Um erro aqui não atrapalha os mods.
                     try {

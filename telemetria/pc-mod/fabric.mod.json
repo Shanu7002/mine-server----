@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "pc-do-jogador",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "name": "PC do jogador",
   "description": "Opcional. So neste servidor, manda ao painel a temperatura e o uso do PC, a memoria, o disco, a bateria, o FPS e o modelo do processador. Para desligar, tire o mod da pasta ou rode o instalador de novo e responda N.",
   "environment": "*",
