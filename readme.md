@@ -4,6 +4,7 @@ Servidor de Minecraft 26.3 (Fabric) do grupo, num notebook com Docker, acessado 
 
 | Pasta | Cuida de |
 |---|---|
+| [explicacao](explicacao/README.md) | Como funciona cada coisa do servidor |
 | [usuarios](usuarios/README.md) | O que cada jogador instala |
 | [servidor](servidor/README.md) | Minecraft, mods e backups |
 | [telemetria](telemetria/README.md) | Painel da porta 8080 |

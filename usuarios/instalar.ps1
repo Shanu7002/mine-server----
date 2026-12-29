@@ -29,6 +29,15 @@ function Administrar([string]$opcoes) {
     return "o Windows não deu permissão."
 }
 
+# Com o jogo aberto, o Windows não deixa mover os mods. Mover para o mesmo lugar testa isso sem mudar nada.
+function ModsEmUso {
+    foreach ($jar in @(Get-ChildItem -LiteralPath $destino -Filter "*.jar" -File -ErrorAction SilentlyContinue)) {
+        try { [IO.File]::Move($jar.FullName, $jar.FullName) }
+        catch [IO.IOException] { return $true }
+    }
+    return $false
+}
+
 try {
     $lista = Get-Content -LiteralPath (Join-Path $PSScriptRoot "mods.json") -Raw -Encoding UTF8 | ConvertFrom-Json
 
@@ -38,6 +47,7 @@ try {
     }
     $destino = Join-Path $Pasta "mods"
     Write-Host "Pasta dos mods: $destino`n"
+    if (ModsEmUso) { throw "Os mods estão em uso." }
 
     $temp = Join-Path ([IO.Path]::GetTempPath()) ("mods-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $temp | Out-Null
@@ -90,39 +100,36 @@ try {
         Write-Host "Enquanto você joga neste servidor, o jogo manda para o painel dos seus amigos:"
         Write-Host "  temperatura, uso do processador, da placa de vídeo, da memória e do disco do jogo, se está na tomada, FPS e modelo do processador."
         Write-Host "Só com o jogo aberto e só neste servidor. Não vê arquivos, programas, senhas nem o que você faz no PC."
+        Write-Host "Para ler a temperatura do processador, o S também instala dois programas livres:"
+        Write-Host "  LibreHardwareMonitor, que lê os sensores, e PawnIO, o driver que ele usa."
+        Write-Host "O medidor só liga com o jogo aberto e aparece ao lado do relógio."
+        Write-Host "O Windows pede permissão de administrador uma vez. Se você recusar, o resto da telemetria funciona igual."
         Write-Host "Para desligar, rode este comando de novo e responda N."
-        $padrao = if ($tinha) { "já está ligada; Enter mantém" } else { "Enter = não" }
+        $padrao = if ($tinha) { "já está ligada; Enter mantém como está" } else { "Enter = não" }
         $resposta = Perguntar "Ligar? S ou N ($padrao)"
-        if ($resposta -match '^(s|sim|y|yes)$' -or ($resposta -eq "" -and $tinha)) {
+        $disseSim = $resposta -match '^(s|sim|y|yes)$'
+        if ($disseSim -or ($resposta -eq "" -and $tinha)) {
             $novos += [pscustomobject]@{ Nome = $telemetria.Name; Origem = $telemetria.FullName; Padrao = "pc-do-jogador-*.jar" }
             Write-Host "Telemetria: ligada.`n"
 
             # Sem isto, o Windows não conta a temperatura do processador, ou conta um número fixo que não é dela.
             $medidor = Test-Path -LiteralPath (Join-Path $env:ProgramFiles "Temperatura do Minecraft\LibreHardwareMonitor.exe")
             if ($medidor) { Write-Host "Medidor de temperatura: já instalado.`n" }
-            else {
-                Write-Host "TEMPERATURA REAL (opcional)" -ForegroundColor Cyan
-                Write-Host "Para ler a temperatura do processador, precisa instalar dois programas livres:"
-                Write-Host "  LibreHardwareMonitor, que lê os sensores, e PawnIO, o driver que ele usa."
-                Write-Host "O Windows vai pedir permissão de administrador uma vez. Depois ele só liga com o jogo aberto, e aparece ao lado do relógio."
-                Write-Host "Sem isso, o resto da telemetria funciona, mas a temperatura pode não aparecer."
-                $resposta = Perguntar "Instalar? S ou N (Enter = não)"
-                if ($resposta -match '^(s|sim|y|yes)$') {
-                    # Um erro aqui não atrapalha os mods.
-                    try {
-                        Write-Host "Baixando o medidor..."
-                        $zipLhm = Join-Path $temp "lhm.zip"
-                        $driverPawn = Join-Path $temp "PawnIO_setup.exe"
-                        Invoke-WebRequest -Uri "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.6/LibreHardwareMonitor.zip" -OutFile $zipLhm -UseBasicParsing
-                        Invoke-WebRequest -Uri "https://raw.githubusercontent.com/LibreHardwareMonitor/LibreHardwareMonitor/v0.9.6/LibreHardwareMonitor/Resources/PawnIO_setup.exe" -OutFile $driverPawn -UseBasicParsing
-                        $r = Administrar "-Zip `"$zipLhm`" -Driver `"$driverPawn`" -Usuario `"$([Security.Principal.WindowsIdentity]::GetCurrent().Name)`""
-                        if ($r -eq "ok") { Write-Host "Medidor de temperatura: instalado.`n" -ForegroundColor Green }
-                        else { Write-Host "O medidor não instalou: $r`nO resto continua normal.`n" -ForegroundColor Yellow }
-                    }
-                    catch { Write-Host "O medidor não instalou: $($_.Exception.Message)`nO resto continua normal.`n" -ForegroundColor Yellow }
+            elseif ($disseSim) {
+                # Um erro aqui não atrapalha os mods.
+                try {
+                    Write-Host "Baixando o medidor de temperatura. Depois o Windows vai pedir permissão."
+                    $zipLhm = Join-Path $temp "lhm.zip"
+                    $driverPawn = Join-Path $temp "PawnIO_setup.exe"
+                    Invoke-WebRequest -Uri "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.6/LibreHardwareMonitor.zip" -OutFile $zipLhm -UseBasicParsing
+                    Invoke-WebRequest -Uri "https://raw.githubusercontent.com/LibreHardwareMonitor/LibreHardwareMonitor/v0.9.6/LibreHardwareMonitor/Resources/PawnIO_setup.exe" -OutFile $driverPawn -UseBasicParsing
+                    $r = Administrar "-Zip `"$zipLhm`" -Driver `"$driverPawn`" -Usuario `"$([Security.Principal.WindowsIdentity]::GetCurrent().Name)`""
+                    if ($r -eq "ok") { Write-Host "Medidor de temperatura: instalado.`n" -ForegroundColor Green }
+                    else { Write-Host "O medidor não instalou: $r`nO resto continua normal.`n" -ForegroundColor Yellow }
                 }
-                else { Write-Host "Medidor de temperatura: não instalado.`n" }
+                catch { Write-Host "O medidor não instalou: $($_.Exception.Message)`nO resto continua normal.`n" -ForegroundColor Yellow }
             }
+            else { Write-Host "Medidor de temperatura: não instalado. Para instalar, rode de novo e responda S.`n" }
         }
         else {
             Write-Host "Telemetria: desligada.`n"
@@ -260,8 +267,18 @@ Nada foi apagado. Está tudo guardado em:" -ForegroundColor Yellow
 }
 catch {
     Write-Host "`nNÃO DEU CERTO:" -ForegroundColor Red
+    if ($destino -and (ModsEmUso)) {
+        Write-Host "O Minecraft está aberto. Enquanto ele usa os mods, o Windows não deixa trocar."
+        Write-Host "`nCOMO RESOLVER:" -ForegroundColor Yellow
+        Write-Host "  1. Feche o Minecraft e o launcher."
+        Write-Host "  2. Rode o comando de novo."
+        Write-Host "Se o erro continuar, o jogo ficou rodando escondido:"
+        Write-Host "  aperte Ctrl+Shift+Esc, procure por Java, OpenJDK ou javaw, clique em Finalizar tarefa e rode de novo."
+        Write-Host "Nada foi apagado."
+        exit 1
+    }
     Write-Host $_.Exception.Message
-    Write-Host "`nConfira se o Minecraft está fechado e se a internet está funcionando."
+    Write-Host "`nConfira se a internet está funcionando e rode de novo."
     exit 1
 }
 finally {

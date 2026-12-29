@@ -5,7 +5,7 @@ Quem revisa o código é um programador do grupo. Ele precisa entender cada muda
 
 ## Antes de escrever código
 
-1. Leia o arquivo que vai mudar e procure no repositório se já existe algo que faça isso. Use o que existe.
+1. Leia em `explicacao/` como funciona a parte que vai mudar, depois o código dela, e procure no repositório se já existe algo que faça isso. Use o que existe.
 2. Veja se dá para resolver sem código: recurso do próprio Minecraft, configuração de um mod já instalado, biblioteca padrão.
 3. Escolha a solução com menos partes. Se o pedido levar a algo complicado, diga isso e proponha o caminho simples antes de fazer.
 
@@ -37,7 +37,7 @@ O servidor roda num notebook, junto com o painel.
 - **Commit na `main` vai sozinho para o servidor em 5 minutos.** Commit e push só quando pedirem.
 - Texto para o jogador vai em `data/<mod>/lang`, com as mesmas chaves em `pt_br.json` e `en_us.json`.
 - Mudou um mod nosso: suba a versão no `fabric.mod.json`, gere o `.jar` e troque nome e SHA-1 em `servidor/mods.txt`. O `.jar` tem que sair do código que está no repositório.
-- Mudou uma regra do jogo: atualize o README da pasta e os textos do `/guide`.
+- Mudou como algo funciona: atualize o arquivo dele em `explicacao/` na mesma alteração e, se o jogador percebe, os textos do `/guide`. Coisa nova ganha um arquivo novo lá.
 
 ## Antes de entregar
 
